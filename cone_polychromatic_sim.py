@@ -1,0 +1,140 @@
+# GPU dependent
+import tigre
+import tigre.algorithms as algs
+from xpecgen import xpecgen as xg
+import numpy as np
+
+import plots                               # import before pyplot so the cluster backend is set
+from samples_2D import Sample2D, LABEL, mu
+
+
+def energy_spectrum(kVp=100, filter_mm_Al=1.0, n_points=50):
+    """Tungsten tube spectrum. Returns energies E [keV] and photons per bin S."""
+    # Check these calls against the xpecgen README
+    spec = xg.calculate_spectrum(kVp, 12, 3, n_points, epsrel=0.5, monitor=None, z=74)   # kVp, anode angle, phi
+    spec.attenuate(filter_mm_Al / 10, xg.get_mu(13))                                     # Al filter, depth in cm
+    E, S = spec.get_points()
+    E, S = np.asarray(E), np.asarray(S)
+    keep = E > 1                                                                         # drop the empty lowest bins
+    return E[keep], S[keep]
+
+
+def simulation(sample, E, S, pixel_size, theta_max=2 * np.pi, n_angles=720, N0=None, seed=0):
+    # 1. Geometry and angles for fan beam
+    n = sample.n_pixel
+    geo = tigre.geometry()
+    # Distances
+    geo.DSD = 200  # Distance Source Detector      (mm)  <- use your scanner's values
+    geo.DSO = 50   # Distance Source Origin        (mm)
+    mag = geo.DSD / geo.DSO
+    # Image parameters
+    geo.nVoxel = np.array([1, n, n])                       # (z, y, x) number of pixels, (1 voxel thick => 3D-->2D)
+    geo.dVoxel = np.array([pixel_size] * 3)                # size of each pixel            (mm)
+    geo.sVoxel = geo.nVoxel * geo.dVoxel                   # total size of the image       (mm^2)
+    # Detector parameters
+    geo.nDetector = np.array([1, int(1.2 * n)])            # number of pixels, with margin (px)
+    geo.dDetector = np.array([geo.dVoxel[0], pixel_size * mag])  # size of each pixel      (mm)
+    geo.sDetector = geo.nDetector * geo.dDetector          # total size of the detector    (mm)
+
+    geo.mode = "cone"
+    angles = np.linspace(0, theta_max, n_angles, endpoint=False)   # radians
+
+    # 2. Projections, polychromatic: one forward projection per energy
+    mu_E = sample.mu_map(E).astype(np.float32)          # (n_E, n, n), mu [1/mm] at each energy
+    w = S / S.sum()                                     # fraction of photons in each energy bin
+    I = 0
+    for k in range(len(E)):
+        p = tigre.utilities.Ax(mu_E[k][None], geo, angles)        # ∫mu(E_k) dl along every ray, not sure if one need .utilities infront of Ax
+        I = I + w[k] * np.exp(-p)                       # Beer-Lambert, summed over energies
+    if N0 is not None:
+        rng = np.random.default_rng(seed)
+        I = np.maximum(rng.poisson(N0 * I), 1) / N0     # Poisson noise on photon counts
+    proj = (-np.log(I)).astype(np.float32)
+
+    # 3. Reconstruct
+    img_fdk = algs.fdk(proj, geo, angles)[0]   # fan beam filtered backprojection, (n, n)
+    return proj, img_fdk, I, angles
+
+# Scintillator material and thickness [mm]. The material must exist in samples_2D's mu().
+DETECTOR = ("CsI", 0.5)
+
+
+def efficiency(E, material, thickness_mm):
+    """D(E): fraction of photons absorbed in the detector, 1 - exp(-mu z)."""
+    return 1 - np.exp(-np.array([mu(material, e) for e in E]) * thickness_mm)
+
+
+def detected_spectrum(E, S, material, thickness_mm, energy_integrating=True):
+    """Weight of each energy bin in the measured signal: S(E) D(E), times E for an
+    energy-integrating detector (signal follows deposited energy, not photon count)."""
+    S_det = S * efficiency(E, material, thickness_mm)
+    return S_det * E if energy_integrating else S_det
+
+
+def weighted_mu(sample, E, S):
+    """Spectrum-weighted mu map, the reference the reconstruction is compared with.
+    Pass the detected spectrum, so the weights match those in simulation()."""
+    return np.tensordot(S / S.sum(), sample.mu_map(E), axes=1)
+
+
+def error_scan(sample, pixel_size, kVps, N0s, filter_mm_Al=1.0):
+    """{N0: (rms_list, ratio_list)} over tube voltages, and the mean energy of each spectrum."""
+    results, E_means = {}, []
+    for N0 in N0s:
+        metrics = []
+        for kVp in kVps:
+            E, S = energy_spectrum(kVp=kVp, filter_mm_Al=filter_mm_Al)
+            S = detected_spectrum(E, S, *DETECTOR)            # what the detector actually weighs
+            if len(E_means) < len(kVps):
+                E_means.append(np.sum(E * S) / np.sum(S))
+            img = weighted_mu(sample, E, S)                   # weights from this kVp's own spectrum
+            recon = simulation(sample, E, S, pixel_size, N0=N0)[1]
+            metrics.append(plots.error_metrics(recon, img, sample))
+        results[N0] = tuple(zip(*metrics))
+    return results, np.array(E_means)
+
+
+if __name__ == "__main__":
+    plots.init(__file__, show=True)        # show on the PC as before; only saves on the cluster
+    ps, n, r = 0.02, 300, 2.6
+    kVp, filter_mm_Al = 100, 1.0
+
+    simple = Sample2D(n_pixel=n, pixel_size=ps, radius=r, seed=1)
+    simple.simple_sample([("bone", 0.5), ("iron", 0.3), ("water", 0.5)], container="aluminum")
+
+    rock = Sample2D(n_pixel=n, pixel_size=ps, radius=r, seed=1)
+    rock.rock_sample(porosity=0.23, grain_radius=0.12)
+    stages = rock.growth_stages(S_H=0.3, S_CO2=0.2)        # ends with rock.labels = final stage
+    plots.plot_stages(stages, ps)
+
+    E, S_tube = energy_spectrum(kVp=kVp, filter_mm_Al=filter_mm_Al)
+    S = detected_spectrum(E, S_tube, *DETECTOR)            # used for simulation and reference
+    print(f"Mean energy: tube {np.sum(E * S_tube) / np.sum(S_tube):.1f} keV, "
+          f"detected {np.sum(E * S) / np.sum(S):.1f} keV")
+
+    for tag, sample, vmax in (("simple", simple, 0.15), ("rock", rock, None)):
+        img = weighted_mu(sample, E, S)                                # (n, n)
+        proj, recon, I, angles = simulation(sample, E, S, ps)
+        if vmax is None:
+            vmax = max(img.max(), np.percentile(recon, 99.9))
+        window = None
+        if tag == "rock":
+            mu_w = img[sample.labels == LABEL["water"]].mean()
+            mu_h = img[sample.labels == LABEL["hydrate"]].mean()
+            window = plots.fluid_window(mu_w, mu_h, margin=0.5)
+        # TIGRE layout (n_angles, 1, n_det) -> (n_det, n_angles), same as radon
+        plots.simu_plots(img, proj[:, 0, :].T, recon, I[:, 0, :].T, ps, np.degrees(angles),
+                         tag=tag, window=window, vmax=vmax)
+        if tag == "rock":
+            plots.pore_window_plot(img, recon, ps, window, tag=tag)
+
+    kVps = np.arange(40, 151, 10)
+    results, E_means = error_scan(rock, ps, kVps, N0s=(1e4,), filter_mm_Al=filter_mm_Al)
+    plots.error_plots(kVps, results, xlabel="Tube voltage [kVp]", fname="error_vs_kVp",
+                      top_axis=("Mean detected energy [keV]",
+                                lambda x: np.interp(x, kVps, E_means),
+                                lambda e: np.interp(e, E_means, kVps)))
+
+    plots.plot_spectra([(k, *energy_spectrum(kVp=k, filter_mm_Al=filter_mm_Al)) for k in (60, 80, 100, 140)],
+                       filter_mm_Al)
+    print(f"Figures saved to {plots.FIG_DIR}")
