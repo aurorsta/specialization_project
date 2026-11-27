@@ -44,7 +44,7 @@ def simulation(sample, E, S, pixel_size, theta_max=2 * np.pi, n_angles=720, N0=N
     w = S / S.sum()                                     # fraction of photons in each energy bin
     I = 0
     for k in range(len(E)):
-        p = tigre.utilities.Ax(mu_E[k][None], geo, angles)        # ∫mu(E_k) dl along every ray, not sure if one need .utilities infront of Ax
+        p = tigre.Ax(mu_E[k][None], geo, angles)        # ∫mu(E_k) dl along every ray, not sure if one need .utilities infront of Ax
         I = I + w[k] * np.exp(-p)                       # Beer-Lambert, summed over energies
     if N0 is not None:
         rng = np.random.default_rng(seed)
