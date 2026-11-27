@@ -24,6 +24,7 @@ MATERIALS = {
     "bone":      ("Bone, Cortical (ICRP)", 1.85),
     "iron":      ("Fe",              7.87),
     "aluminum":  ("Al",              2.70),
+    "CsI": ("CsI", 4.51),
 }
 
 # Bentheimer grain composition, XRD weight fractions (Peksa et al. 2015, Table 1).
