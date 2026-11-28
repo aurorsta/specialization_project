@@ -113,7 +113,7 @@ if __name__ == "__main__":
     filter_label = f"{FILTER[1]} mm {FILTER[0]}"
     ERODE = 2                              # pixels dropped along each edge when measuring water and hydrate
     MONO_TEST = False                      # True: one energy, no beam hardening
-    RUN_SCAN = False                       # True: error scan over kVp (slow, one full simulation per kVp and N0)
+    RUN_SCAN = True                       # True: error scan over kVp (slow, one full simulation per kVp and N0)
     N0 = 1e4                               # photons per detector pixel for the noisy run; None skips it
 
     simple = Sample2D(n_pixel=n, pixel_size=ps, radius=r, seed=1)
