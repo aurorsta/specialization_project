@@ -385,21 +385,34 @@ def plot_mu(groups={"Simple sample": ("water", "bone", "aluminum", "iron"),
     finish(fig, "mass_attenuation")
 
 
-def plot_spectra(spectra, filter_label):
-    """spectra: list of (kVp, E, S). Tube spectra with their mean energies dashed, all scaled by
-    one common factor so the highest peak is 1 and the sizes stay comparable."""
-    peak = max(S.max() for _, _, S in spectra)
-    fig, ax = plt.subplots(figsize=(7, 4.5))
-    for kVp, E, S in spectra:
-        E_mean = np.sum(E * S) / np.sum(S)
-        line, = ax.plot(E, S / peak, label=f"{kVp} kVp, mean {E_mean:.0f} keV")
-        ax.axvline(E_mean, color=line.get_color(), ls="--", lw=1)
-    ax.set_xlabel("Photon energy [keV]")
+def plot_spectrum(E, S, kVp, filter_label):
+    """One tube spectrum, scaled to unit area (arbitrary units), with the Bremsstrahlung
+    continuum and the tungsten K lines labelled."""
+    area = np.sum(0.5 * (S[1:] + S[:-1]) * np.diff(E))
+    y = S / area
+    fig, ax = plt.subplots(figsize=(6.5, 4.5))
+    ax.plot(E, y, lw=1.5)
+
+    # K lines exist only above the tungsten K edge (69.5 keV)
+    if kVp > 69.5:
+        for label, (lo, hi) in W_K_LINES.items():
+            win = np.flatnonzero((E >= lo) & (E <= hi))
+            if win.size:
+                k = win[y[win].argmax()]
+                ax.annotate(label, (E[k], y[k]), xytext=(5, -2), textcoords="offset points",
+                            fontsize=14, va="top")
+
+    # Continuum label above the rising flank, ending at the top of the hump
+    cont = np.flatnonzero(E < W_K_LINES[r"K$_\alpha$"][0])
+    k = cont[y[cont].argmax()]
+    ax.annotate("Bremsstrahlung", (E[k], y[k]), xytext=(-8, 8), textcoords="offset points",
+                ha="right", va="bottom", rotation=15, fontsize=13)
+
+    ax.set_xlabel("Energy [keV]")
     ax.set_ylabel("Intensity [arb. units]")
-    ax.set_title(f"Tungsten tube spectrum, {filter_label} filter")
-    ax.set_xlim(left=0)
+    ax.set_title(f"X-ray spectrum at {kVp:g} kV with {filter_label} filtering")
+    ax.set_xlim(0, kVp)
     ax.set_ylim(bottom=0)
-    ax.legend(frameon=False)
     fig.tight_layout()
     finish(fig, "spectrum")
 
