@@ -373,7 +373,7 @@ def mu_curves(ax, names, energies, mark_energy, ct_range):
 
 def plot_mu(groups={"Simple sample": ("water", "bone", "aluminum", "iron"),
                     "Rock sample": ("sandstone", "hydrate", "water", "ice")},
-            energies=np.geomspace(10, 500, 300), mark_energy=100, ct_range=(40, 140)):
+            energies=np.geomspace(10, 500, 300), mark_energy=140, ct_range=(20, 160)):
     """One panel per sample, titled with the sample name."""
     fig, axes = plt.subplots(1, len(groups), figsize=(6.5 * len(groups), 4.5), squeeze=False)
     for ax, (title, names) in zip(axes[0], groups.items()):
