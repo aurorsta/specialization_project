@@ -385,19 +385,18 @@ def plot_mu(groups={"Simple sample": ("water", "bone", "aluminum", "iron"),
     finish(fig, "mass_attenuation")
 
 
-def plot_spectra(spectra, filter_mm_Al, normalize=False,
-                 ylabel="Photons per keV [xpecgen units]"):
-    """spectra: list of (kVp, E, S). Tube spectra with their mean energies dashed.
-    normalize=True scales each spectrum to a peak of 1."""
+def plot_spectra(spectra, filter_label):
+    """spectra: list of (kVp, E, S). Tube spectra with their mean energies dashed, all scaled by
+    one common factor so the highest peak is 1 and the sizes stay comparable."""
+    peak = max(S.max() for _, _, S in spectra)
     fig, ax = plt.subplots(figsize=(7, 4.5))
     for kVp, E, S in spectra:
         E_mean = np.sum(E * S) / np.sum(S)
-        y = S / S.max() if normalize else S
-        line, = ax.plot(E, y, label=f"{kVp} kVp, mean {E_mean:.0f} keV")
+        line, = ax.plot(E, S / peak, label=f"{kVp} kVp, mean {E_mean:.0f} keV")
         ax.axvline(E_mean, color=line.get_color(), ls="--", lw=1)
     ax.set_xlabel("Photon energy [keV]")
-    ax.set_ylabel("Relative photon count" if normalize else ylabel)
-    ax.set_title(f"Tungsten tube spectrum, {filter_mm_Al} mm Al filter")
+    ax.set_ylabel("Intensity [arb. units]")
+    ax.set_title(f"Tungsten tube spectrum, {filter_label} filter")
     ax.set_xlim(left=0)
     ax.set_ylim(bottom=0)
     ax.legend(frameon=False)
