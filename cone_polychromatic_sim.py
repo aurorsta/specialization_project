@@ -116,8 +116,12 @@ if __name__ == "__main__":
 
     E, S_tube = energy_spectrum(kVp=kVp, filter_mm_Al=filter_mm_Al)
     S = detected_spectrum(E, S_tube, *DETECTOR)            # used for simulation and reference
+    E_mean = np.sum(E * S) / np.sum(S)                     # mean detected energy
     print(f"Mean energy: tube {np.sum(E * S_tube) / np.sum(S_tube):.1f} keV, "
-          f"detected {np.sum(E * S) / np.sum(S):.1f} keV")
+          f"detected {E_mean:.1f} keV")
+
+    E, S = np.array([E_mean]), np.array([1.0])             # TEST: monochromatic at the mean energy
+    
 
     for tag, sample, vmax in (("simple", simple, 0.15), ("rock", rock, None)):
         img = weighted_mu(sample, E, S)                                # (n, n)
@@ -136,12 +140,12 @@ if __name__ == "__main__":
             plots.pore_window_plot(img, recon, ps, window, tag=tag)
 
     kVps = np.arange(40, 151, 10)
-    results, E_means = error_scan(rock, ps, kVps, N0s=(1e4,), filter_mm_Al=filter_mm_Al)
-    plots.error_plots(kVps, results, xlabel="Tube voltage [kVp]", fname="error_vs_kVp",
-                      top_axis=("Mean detected energy [keV]",
-                                lambda x: np.interp(x, kVps, E_means),
-                                lambda e: np.interp(e, E_means, kVps)))
+    # results, E_means = error_scan(rock, ps, kVps, N0s=(1e4,), filter_mm_Al=filter_mm_Al)
+    # plots.error_plots(kVps, results, xlabel="Tube voltage [kVp]", fname="error_vs_kVp",
+                    #   top_axis=("Mean detected energy [keV]",
+                    #             lambda x: np.interp(x, kVps, E_means),
+                    #             lambda e: np.interp(e, E_means, kVps)))
 
-    plots.plot_spectra([(k, *energy_spectrum(kVp=k, filter_mm_Al=filter_mm_Al)) for k in (60, 80, 100, 140)],
-                       filter_mm_Al)
+    # plots.plot_spectra([(k, *energy_spectrum(kVp=k, filter_mm_Al=filter_mm_Al)) for k in (60, 80, 100, 140)],
+                    #    filter_mm_Al)
     print(f"Figures saved to {plots.FIG_DIR}")
