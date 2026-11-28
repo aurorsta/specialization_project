@@ -176,5 +176,6 @@ if __name__ == "__main__":
                                     lambda e: np.interp(e, E_means, kVps)))
 
     E_plot, S_plot = energy_spectrum(kVp, *FILTER, n_points=150)          # finer grid, only for the plot
-    plots.plot_spectrum(E_plot, S_plot, kVp, filter_label)
+    plots.plot_spectra([(k, *energy_spectrum(k, *FILTER, n_points=150)) for k in (60, 80, 100, 140)],
+                       filter_label)
     print(f"Figures saved to {plots.FIG_DIR}")

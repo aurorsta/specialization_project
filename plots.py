@@ -273,7 +273,7 @@ def pore_window_plot(img, recon, labels, pixel_size, erode=2, margin=0.5, tag="r
 def error_plots(x, results, xlabel, fname="error_plot", top_axis=None):
     """results: {N0: (rms_list, cnr_list)}, one curve per noise level, N0=None for no noise.
     top_axis = (label, forward, inverse) adds a second x axis on top, e.g. mean energy."""
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12, 4.5), sharex=True)
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11, 4), sharex=True)
 
     # No noise in black, noisy runs from dark (many photons) to bright (few photons)
     noisy = sorted((N0 for N0 in results if N0 is not None), reverse=True)
@@ -283,21 +283,19 @@ def error_plots(x, results, xlabel, fname="error_plot", top_axis=None):
     for N0 in [None] * (None in results) + noisy:
         rms_all, cnr = results[N0]
         ax1.semilogy(x, rms_all, "o-", ms=4, color=colors[N0], label=noise_label(N0))
-        ax2.plot(x, cnr, "o-", ms=4, color=colors[N0], label=noise_label(N0))
+        ax2.plot(x, cnr, "o-", ms=4, color=colors[N0])
 
     ax1.set_ylabel("RMS error [1/mm]")
-    ax1.set_title("Reconstruction error, whole image")
+    ax2.set_ylabel("Hydrate–water CNR")
     ax2.axhline(1, color="grey", ls="--", lw=1)
     ax2.axhline(0, color="grey", lw=0.8)
-    ax2.set_ylabel("Hydrate–water CNR\n(inner pixels)")
-    ax2.set_title("Contrast-to-noise ratio\n(hydrate visible above dashed line)")
     for ax in (ax1, ax2):
         ax.set_xlabel(xlabel)
         ax.grid(True, alpha=0.3)
-        ax.legend(frameon=False)
-        if top_axis is not None:
-            label, forward, inverse = top_axis
-            ax.secondary_xaxis("top", functions=(forward, inverse)).set_xlabel(label)
+    ax1.legend(frameon=False, fontsize=9)
+    if top_axis is not None:
+        label, forward, inverse = top_axis
+        ax2.secondary_xaxis("top", functions=(forward, inverse)).set_xlabel(label)
     fig.tight_layout()
     finish(fig, fname)
 
@@ -384,36 +382,20 @@ def plot_mu(groups={"Simple sample": ("water", "bone", "aluminum", "iron"),
     fig.tight_layout()
     finish(fig, "mass_attenuation")
 
-W_K_LINES = {r"K$_\alpha$": (57, 61), r"K$_\beta$": (66, 70)}   # tungsten K lines, search window [keV]
-
-def plot_spectrum(E, S, kVp, filter_label):
-    """One tube spectrum, scaled to unit area (arbitrary units), with the Bremsstrahlung
-    continuum and the tungsten K lines labelled."""
-    area = np.sum(0.5 * (S[1:] + S[:-1]) * np.diff(E))
-    y = S / area
+def plot_spectra(spectra, filter_label):
+    """spectra: list of (kVp, E, S). Each spectrum scaled to unit area (arbitrary units),
+    so the shapes can be compared directly."""
     fig, ax = plt.subplots(figsize=(6.5, 4.5))
-    ax.plot(E, y, lw=1.5)
-
-    # K lines exist only above the tungsten K edge (69.5 keV)
-    if kVp > 69.5:
-        for label, (lo, hi) in W_K_LINES.items():
-            win = np.flatnonzero((E >= lo) & (E <= hi))
-            if win.size:
-                k = win[y[win].argmax()]
-                ax.annotate(label, (E[k], y[k]), xytext=(5, -2), textcoords="offset points",
-                            fontsize=14, va="top")
-
-    # Continuum label above the rising flank, ending at the top of the hump
-    cont = np.flatnonzero(E < W_K_LINES[r"K$_\alpha$"][0])
-    k = cont[y[cont].argmax()]
-    ax.annotate("Bremsstrahlung", (E[k], y[k]), xytext=(-8, 8), textcoords="offset points",
-                ha="right", va="bottom", rotation=15, fontsize=13)
-
+    for kVp, E, S in spectra:
+        area = np.sum(0.5 * (S[1:] + S[:-1]) * np.diff(E))
+        E_mean = np.sum(E * S) / np.sum(S)
+        ax.plot(E, S / area, lw=1.5, label=f"{kVp:g} kV (mean {E_mean:.0f} keV)")
     ax.set_xlabel("Energy [keV]")
     ax.set_ylabel("Intensity [arb. units]")
-    ax.set_title(f"X-ray spectrum at {kVp:g} kV with {filter_label} filtering")
-    ax.set_xlim(0, kVp)
+    ax.set_title(f"X-ray spectra with {filter_label} filtering")
+    ax.set_xlim(0, max(k for k, _, _ in spectra))
     ax.set_ylim(bottom=0)
+    ax.legend(frameon=False)
     fig.tight_layout()
     finish(fig, "spectrum")
 
