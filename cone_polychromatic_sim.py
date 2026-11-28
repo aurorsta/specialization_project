@@ -36,6 +36,13 @@ def simulation(sample, E, S, pixel_size, theta_max=2 * np.pi, n_angles=720, N0=N
     geo.dDetector = np.array([geo.dVoxel[0], pixel_size * mag])  # size of each pixel      (mm)
     geo.sDetector = geo.nDetector * geo.dDetector          # total size of the detector    (mm)
 
+    # Offsets and alignment (FDK needs them set; zero means a perfectly aligned scanner)
+    geo.offOrigin = np.array([0, 0, 0])            # image centre offset           (mm)
+    geo.offDetector = np.array([0, 0])             # detector offset               (mm)
+    geo.rotDetector = np.array([0, 0, 0])          # detector tilt                 (rad)
+    geo.COR = 0                                    # centre of rotation shift      (mm)
+    geo.accuracy = 0.5                             # projector step, in voxels
+
     geo.mode = "cone"
     angles = np.linspace(0, theta_max, n_angles, endpoint=False)   # radians
 
