@@ -88,13 +88,13 @@ def weighted_mu(sample, E, S):
     return np.tensordot(S / S.sum(), sample.mu_map(E), axes=1)
 
 
-def error_scan(sample, pixel_size, kVps, N0s, filter_mm_Al=1.0):
+def error_scan(sample, pixel_size, kVps, N0s, filter_material="Al", filter_mm=1.0):
     """{N0: (rms_list, cnr_list)} over tube voltages, and the mean energy of each spectrum."""
     results, E_means = {}, []
     for N0 in N0s:
         metrics = []
         for kVp in kVps:
-            E, S = energy_spectrum(kVp=kVp, filter_mm_Al=filter_mm_Al)
+            E, S = energy_spectrum(kVp=kVp, filter_material=filter_material, filter_mm=filter_mm)
             S = detected_spectrum(E, S, *DETECTOR)            # what the detector actually weighs
             if len(E_means) < len(kVps):
                 E_means.append(np.sum(E * S) / np.sum(S))
