@@ -104,17 +104,18 @@ def error_scan(sample, pixel_size, kVps, N0s, filter_mm_Al=1.0):
 if __name__ == "__main__":
     plots.init(__file__, show=True)        # show on the PC as before; only saves on the cluster
     ps, n, r = 0.02, 300, 2.6
-    kVp, filter_mm_Al = 100, 1.0
+    kVp, filter_mm_Al = 140, 1.0
     ERODE = 2                              # pixels dropped along each edge when measuring water and hydrate
     MONO_TEST = False                      # True: one energy, no beam hardening
     RUN_SCAN = False                       # True: error scan over kVp (slow, one full simulation per kVp and N0)
+    N0 = 1e4                               # photons per detector pixel for the noisy run; None skips it
 
     simple = Sample2D(n_pixel=n, pixel_size=ps, radius=r, seed=1)
     simple.simple_sample([("bone", 0.5), ("iron", 0.3), ("water", 0.5)], container="aluminum")
 
     rock = Sample2D(n_pixel=n, pixel_size=ps, radius=r, seed=1)
-    rock.rock_sample(porosity=0.23, grain_radius=0.12)
-    stages = rock.growth_stages(S_H=0.3, S_CO2=0.2)        # ends with rock.labels = final stage
+    rock.rock_sample(porosity=0.3, grain_radius=0.15)
+    stages = rock.growth_stages(S_H=0.35, S_CO2=0.2)        # ends with rock.labels = final stage
     plots.plot_stages(stages, ps)
 
     E, S_tube = energy_spectrum(kVp=kVp, filter_mm_Al=filter_mm_Al)
@@ -145,6 +146,15 @@ if __name__ == "__main__":
                          tag=tag, window=window, vmax=vmax)
         if tag == "rock":
             plots.pore_window_plot(img, recon, sample.labels, ps, erode=ERODE, tag=tag)
+
+        # Same scan with Poisson noise, compared side by side with the noise-free one
+        if N0 is not None:
+            noisy = simulation(sample, E, S, ps, N0=N0)[1]
+            plots.noise_comparison(img, [("No noise", recon), (plots.noise_label(N0), noisy)], ps,
+                                   tag=tag, window=window if window is not None else (0, vmax))
+            if tag == "rock":
+                print(f"CNR hydrate vs water with N0 = {N0:.0e}: "
+                      f"{plots.error_metrics(noisy, img, sample, ERODE)[1]:.2f}")
 
     if RUN_SCAN:
         kVps = np.arange(40, 151, 10)

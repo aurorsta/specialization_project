@@ -40,9 +40,9 @@ if __name__ == "__main__":
     simple.simple_sample([("bone", 0.5), ("iron", 0.3), ("aluminum", 0.5)], container="water")
 
     rock = Sample2D(n_pixel=n, pixel_size=ps, radius=r, seed=1)
-    rock.rock_sample(porosity=0.23, grain_radius=0.12)
+    rock.rock_sample(porosity=0.3, grain_radius=0.15)
     dry_rock_labels = rock.labels.copy()                            # rock only, before CO2 and hydrate
-    rock.hydrate_growth(S_H=0.3, S_CO2=0.2)
+    rock.hydrate_growth(S_H=0.35, S_CO2=0.2)
 
     plots.contrast_table()
     plots.plot_mu()
