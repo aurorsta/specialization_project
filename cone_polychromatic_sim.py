@@ -119,15 +119,19 @@ if __name__ == "__main__":
     E_mean = np.sum(E * S) / np.sum(S)                     # mean detected energy
     print(f"Mean energy: tube {np.sum(E * S_tube) / np.sum(S_tube):.1f} keV, "
           f"detected {E_mean:.1f} keV")
-
-    E, S = np.array([E_mean]), np.array([1.0])             # TEST: monochromatic at the mean energy
     
 
     for tag, sample, vmax in (("simple", simple, 0.15), ("rock", rock, None)):
         img = weighted_mu(sample, E, S)                                # (n, n)
         proj, recon, I, angles = simulation(sample, E, S, ps)
+        if tag == "rock":                                              # TEST: ref vs recon values
+            wat, hyd = sample.labels == LABEL["water"], sample.labels == LABEL["hydrate"]
+            print(f"water:   ref {img[wat].mean():.5f}  recon {recon[wat].mean():.5f}")
+            print(f"hydrate: ref {img[hyd].mean():.5f}  recon {recon[hyd].mean():.5f}")
+            print(f"outside: recon {recon[sample.labels == LABEL['vacuum']].mean():.5f}")
         if vmax is None:
             vmax = max(img.max(), np.percentile(recon, 99.9))
+        ...
         window = None
         if tag == "rock":
             mu_w = img[sample.labels == LABEL["water"]].mean()
@@ -140,12 +144,12 @@ if __name__ == "__main__":
             plots.pore_window_plot(img, recon, ps, window, tag=tag)
 
     kVps = np.arange(40, 151, 10)
-    # results, E_means = error_scan(rock, ps, kVps, N0s=(1e4,), filter_mm_Al=filter_mm_Al)
-    # plots.error_plots(kVps, results, xlabel="Tube voltage [kVp]", fname="error_vs_kVp",
-                    #   top_axis=("Mean detected energy [keV]",
-                    #             lambda x: np.interp(x, kVps, E_means),
-                    #             lambda e: np.interp(e, E_means, kVps)))
+    results, E_means = error_scan(rock, ps, kVps, N0s=(None, 1e3, 1e4, 1e5), filter_mm_Al=filter_mm_Al)
+    plots.error_plots(kVps, results, xlabel="Tube voltage [kVp]", fname="error_vs_kVp",
+                      top_axis=("Mean detected energy [keV]",
+                                lambda x: np.interp(x, kVps, E_means),
+                                lambda e: np.interp(e, E_means, kVps)))
 
-    # plots.plot_spectra([(k, *energy_spectrum(kVp=k, filter_mm_Al=filter_mm_Al)) for k in (60, 80, 100, 140)],
-                    #    filter_mm_Al)
+    plots.plot_spectra([(k, *energy_spectrum(kVp=k, filter_mm_Al=filter_mm_Al)) for k in (60, 80, 100, 140)],
+                       filter_mm_Al)
     print(f"Figures saved to {plots.FIG_DIR}")
