@@ -8,11 +8,13 @@ import plots                               # import before pyplot so the cluster
 from samples_2D import Sample2D, LABEL, mu
 
 
-def energy_spectrum(kVp=100, filter_mm_Al=1.0, n_points=50):
+def energy_spectrum(kVp=100, filter_mm_Al=1.0, filter_mm_Cu=0.0, n_points=50):
     """Tungsten tube spectrum. Returns energies E [keV] and photons per bin S."""
     # Check these calls against the xpecgen README
     spec = xg.calculate_spectrum(kVp, 12, 3, n_points, epsrel=0.5, monitor=None, z=74)   # kVp, anode angle, phi
     spec.attenuate(filter_mm_Al / 10, xg.get_mu(13))                                     # Al filter, depth in cm
+    if filter_mm_Cu > 0:
+        spec.attenuate(filter_mm_Cu / 10, xg.get_mu(29))                                 # Cu filter, depth in cm
     E, S = spec.get_points()
     E, S = np.asarray(E), np.asarray(S)
     keep = E > 1                                                                         # drop the empty lowest bins
@@ -105,6 +107,7 @@ if __name__ == "__main__":
     plots.init(__file__, show=True)        # show on the PC as before; only saves on the cluster
     ps, n, r = 0.02, 300, 2.6
     kVp, filter_mm_Al = 140, 1.0
+    filter_mm_Cu = 0.2                     # 0 for no Cu filter
     ERODE = 2                              # pixels dropped along each edge when measuring water and hydrate
     MONO_TEST = False                      # True: one energy, no beam hardening
     RUN_SCAN = False                       # True: error scan over kVp (slow, one full simulation per kVp and N0)
@@ -118,7 +121,11 @@ if __name__ == "__main__":
     stages = rock.growth_stages(S_H=0.35, S_CO2=0.2)        # ends with rock.labels = final stage
     plots.plot_stages(stages, ps)
 
-    E, S_tube = energy_spectrum(kVp=kVp, filter_mm_Al=filter_mm_Al)
+    E, S_tube = energy_spectrum(kVp=kVp, filter_mm_Al=filter_mm_Al, filter_mm_Cu=filter_mm_Cu)
+    _, S_ref = energy_spectrum(kVp=kVp, filter_mm_Al=1.0)                 # reference: 1 mm Al only
+    N0_eff = N0 * S_tube.sum() / S_ref.sum() if N0 is not None else None  # fewer photons through more filter
+    print(f"Filter {filter_mm_Al} mm Al + {filter_mm_Cu} mm Cu lets through "
+          f"{100 * S_tube.sum() / S_ref.sum():.0f}% of the photons; N0 = {N0_eff:.0f}")
     S = detected_spectrum(E, S_tube, *DETECTOR)            # used for simulation and reference
     E_mean = np.sum(E * S) / np.sum(S)                     # mean detected energy
     print(f"Mean energy: tube {np.sum(E * S_tube) / np.sum(S_tube):.1f} keV, "
@@ -148,12 +155,12 @@ if __name__ == "__main__":
             plots.pore_window_plot(img, recon, sample.labels, ps, erode=ERODE, tag=tag)
 
         # Same scan with Poisson noise, compared side by side with the noise-free one
-        if N0 is not None:
-            noisy = simulation(sample, E, S, ps, N0=N0)[1]
-            plots.noise_comparison(img, [("No noise", recon), (plots.noise_label(N0), noisy)], ps,
+        if N0_eff is not None:
+            noisy = simulation(sample, E, S, ps, N0=N0_eff)[1]
+            plots.noise_comparison(img, [("No noise", recon), (plots.noise_label(N0_eff), noisy)], ps,
                                    tag=tag, window=window if window is not None else (0, vmax))
             if tag == "rock":
-                print(f"CNR hydrate vs water with N0 = {N0:.0e}: "
+                print(f"CNR hydrate vs water with N0 = {N0_eff:.0e}: "
                       f"{plots.error_metrics(noisy, img, sample, ERODE)[1]:.2f}")
 
     if RUN_SCAN:
@@ -164,6 +171,7 @@ if __name__ == "__main__":
                                     lambda x: np.interp(x, kVps, E_means),
                                     lambda e: np.interp(e, E_means, kVps)))
 
-    plots.plot_spectra([(k, *energy_spectrum(kVp=k, filter_mm_Al=filter_mm_Al)) for k in (60, 80, 100, 140)],
-                       filter_mm_Al)
+    # plots.plot_spectra([(k, *energy_spectrum(kVp=k, filter_mm_Al=filter_mm_Al)) for k in (60, 80, 100, 140)], filter_mm_Al)
+    plots.plot_spectra([(k, *energy_spectrum(kVp=k, filter_mm_Al=filter_mm_Al, filter_mm_Cu=filter_mm_Cu))
+                        for k in (60, 80, 100, 140)], filter_mm_Al)    
     print(f"Figures saved to {plots.FIG_DIR}")

@@ -34,7 +34,7 @@ def error_scan(sample, pixel_size, energies, N0s):
 
 if __name__ == "__main__":
     plots.init(__file__)
-    ps, n, r, energy, N0 = 0.02, 300, 2.6, 140, 1e5
+    ps, n, r, energy, N0 = 0.02, 300, 2.6, 140, 1e4
 
     simple = Sample2D(n_pixel=n, pixel_size=ps, radius=r, seed=1)
     simple.simple_sample([("bone", 0.5), ("iron", 0.3), ("aluminum", 0.5)], container="water")
