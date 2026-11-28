@@ -127,8 +127,8 @@ if __name__ == "__main__":
     E, S_tube = energy_spectrum(kVp, *FILTER)
     _, S_ref = energy_spectrum(kVp, "Al", 1.0)                            # reference: 1 mm Al
     N0_eff = N0 * S_tube.sum() / S_ref.sum() if N0 is not None else None  # fewer photons through more filter
-    print(f"Filter {filter_label} lets through {100 * S_tube.sum() / S_ref.sum():.0f}% "
-          f"of the photons of 1 mm Al; N0 = {N0_eff:.0f}")
+    print(f"Filter: {filter_label} only. Photons through it: {100 * S_tube.sum() / S_ref.sum():.0f}% "
+          f"of a 1 mm Al beam, so N0 = {N0_eff:.0f}")
     S = detected_spectrum(E, S_tube, *DETECTOR)            # used for simulation and reference
     E_mean = np.sum(E * S) / np.sum(S)                     # mean detected energy
     print(f"Mean energy: tube {np.sum(E * S_tube) / np.sum(S_tube):.1f} keV, "

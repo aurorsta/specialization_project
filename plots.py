@@ -384,6 +384,7 @@ def plot_mu(groups={"Simple sample": ("water", "bone", "aluminum", "iron"),
     fig.tight_layout()
     finish(fig, "mass_attenuation")
 
+W_K_LINES = {r"K$_\alpha$": (57, 61), r"K$_\beta$": (66, 70)}   # tungsten K lines, search window [keV]
 
 def plot_spectrum(E, S, kVp, filter_label):
     """One tube spectrum, scaled to unit area (arbitrary units), with the Bremsstrahlung
