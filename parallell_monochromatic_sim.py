@@ -20,7 +20,7 @@ def simulation(img, pixel_size, theta_max=180, N0=None, seed=0):
 
 
 def error_scan(sample, pixel_size, energies, N0s):
-    """{N0: (rms_list, ratio_list)} over the energies, for plots.error_plots."""
+    """{N0: (rms_list, cnr_list)} over the energies, for plots.error_plots."""
     results = {}
     for N0 in N0s:
         metrics = []

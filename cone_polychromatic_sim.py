@@ -85,7 +85,7 @@ def weighted_mu(sample, E, S):
 
 
 def error_scan(sample, pixel_size, kVps, N0s, filter_mm_Al=1.0):
-    """{N0: (rms_list, ratio_list)} over tube voltages, and the mean energy of each spectrum."""
+    """{N0: (rms_list, cnr_list)} over tube voltages, and the mean energy of each spectrum."""
     results, E_means = {}, []
     for N0 in N0s:
         metrics = []
@@ -105,6 +105,9 @@ if __name__ == "__main__":
     plots.init(__file__, show=True)        # show on the PC as before; only saves on the cluster
     ps, n, r = 0.02, 300, 2.6
     kVp, filter_mm_Al = 100, 1.0
+    ERODE = 2                              # pixels dropped along each edge when measuring water and hydrate
+    MONO_TEST = False                      # True: one energy, no beam hardening
+    RUN_SCAN = False                       # True: error scan over kVp (slow, one full simulation per kVp and N0)
 
     simple = Sample2D(n_pixel=n, pixel_size=ps, radius=r, seed=1)
     simple.simple_sample([("bone", 0.5), ("iron", 0.3), ("water", 0.5)], container="aluminum")
@@ -119,40 +122,37 @@ if __name__ == "__main__":
     E_mean = np.sum(E * S) / np.sum(S)                     # mean detected energy
     print(f"Mean energy: tube {np.sum(E * S_tube) / np.sum(S_tube):.1f} keV, "
           f"detected {E_mean:.1f} keV")
-    MONO_TEST = False                                     # True: one energy, no beam hardening
     if MONO_TEST:
         E, S = np.array([E_mean]), np.array([1.0])
 
     for tag, sample, vmax in (("simple", simple, 0.15), ("rock", rock, None)):
         img = weighted_mu(sample, E, S)                                # (n, n)
         proj, recon, I, angles = simulation(sample, E, S, ps)
-        if tag == "rock":                                              # TEST: ref vs recon values
-            from scipy.ndimage import binary_erosion
-            for name in ("water", "hydrate"):
-                mask = sample.labels == LABEL[name]
-                inner = binary_erosion(mask, iterations=2)             # drop 2 px along every edge
-                print(f"{name:8s} all px: ref {img[mask].mean():.5f} recon {recon[mask].mean():.5f}"
-                      f" | inner {inner.sum():6d} px: ref {img[inner].mean():.5f} recon {recon[inner].mean():.5f}")
         if vmax is None:
             vmax = max(img.max(), np.percentile(recon, 99.9))
-        ...
+
         window = None
         if tag == "rock":
-            mu_w = img[sample.labels == LABEL["water"]].mean()
-            mu_h = img[sample.labels == LABEL["hydrate"]].mean()
-            window = plots.fluid_window(mu_w, mu_h, margin=0.5)
+            for name, image in (("ref", img), ("recon", recon)):
+                st = plots.fluid_stats(image, sample.labels, ERODE)
+                print(f"{name:5s} inner water {st['water'][0]:.5f} ± {st['water'][1]:.5f} ({st['water'][2]} px)"
+                      f" | hydrate {st['hydrate'][0]:.5f} ± {st['hydrate'][1]:.5f} ({st['hydrate'][2]} px)")
+            print(f"CNR hydrate vs water: {plots.error_metrics(recon, img, sample, ERODE)[1]:.2f}")
+            window = plots.recon_window(recon, sample.labels, ERODE)  # around the reconstructed values
+
         # TIGRE layout (n_angles, 1, n_det) -> (n_det, n_angles), same as radon
         plots.simu_plots(img, proj[:, 0, :].T, recon, I[:, 0, :].T, ps, np.degrees(angles),
                          tag=tag, window=window, vmax=vmax)
         if tag == "rock":
-            plots.pore_window_plot(img, recon, ps, window, tag=tag)
+            plots.pore_window_plot(img, recon, sample.labels, ps, erode=ERODE, tag=tag)
 
-    kVps = np.arange(40, 151, 10)
-    results, E_means = error_scan(rock, ps, kVps, N0s=(None, 1e3, 1e4, 1e5), filter_mm_Al=filter_mm_Al)
-    plots.error_plots(kVps, results, xlabel="Tube voltage [kVp]", fname="error_vs_kVp",
-                      top_axis=("Mean detected energy [keV]",
-                                lambda x: np.interp(x, kVps, E_means),
-                                lambda e: np.interp(e, E_means, kVps)))
+    if RUN_SCAN:
+        kVps = np.arange(40, 151, 10)
+        results, E_means = error_scan(rock, ps, kVps, N0s=(None, 1e3, 1e4, 1e5), filter_mm_Al=filter_mm_Al)
+        plots.error_plots(kVps, results, xlabel="Tube voltage [kVp]", fname="error_vs_kVp",
+                          top_axis=("Mean detected energy [keV]",
+                                    lambda x: np.interp(x, kVps, E_means),
+                                    lambda e: np.interp(e, E_means, kVps)))
 
     plots.plot_spectra([(k, *energy_spectrum(kVp=k, filter_mm_Al=filter_mm_Al)) for k in (60, 80, 100, 140)],
                        filter_mm_Al)

@@ -21,7 +21,7 @@ import matplotlib.pyplot as plt
 from matplotlib.colors import ListedColormap
 from matplotlib.patches import Patch
 import numpy as np
-from scipy.ndimage import distance_transform_edt
+from scipy.ndimage import binary_erosion, distance_transform_edt
 
 from samples_2D import NAMES, LABEL, mu, mass_att
 
@@ -84,13 +84,38 @@ def fluid_window(mu_water, mu_hydrate, margin=0.5):
     return lo - margin * d, hi + margin * d
 
 
-def error_metrics(recon, img, sample):
-    """RMS error over the whole image, and RMS error in the pores divided by the
-    hydrate-water contrast (below 1 means hydrate stands out)."""
-    hyd, wat = sample.labels == LABEL["hydrate"], sample.labels == LABEL["water"]
-    err = recon - img
-    contrast = abs(img[hyd].mean() - img[wat].mean())
-    return np.sqrt(np.mean(err**2)), np.sqrt(np.mean(err[sample.pore]**2)) / contrast
+def inner_mask(labels, name, erode=2):
+    """Pixels of one material, shrunk by erode pixels along every edge. Edge pixels mix
+    with their neighbours (partial volume), so they bias the mean of thin regions."""
+    mask = labels == LABEL[name]
+    return binary_erosion(mask, iterations=erode) if erode > 0 else mask
+
+
+def fluid_stats(image, labels, erode=2):
+    """{"water": (mean, std, n_px), "hydrate": (...)} over the inner pixels of each phase."""
+    stats = {}
+    for name in ("water", "hydrate"):
+        values = image[inner_mask(labels, name, erode)]
+        if values.size == 0:
+            raise ValueError(f"No inner {name} pixels left with erode={erode}; use a smaller erode.")
+        stats[name] = (values.mean(), values.std(), values.size)
+    return stats
+
+
+def recon_window(image, labels, erode=2, margin=0.5):
+    """Narrow grey window around the water and hydrate values found in this image."""
+    stats = fluid_stats(image, labels, erode)
+    return fluid_window(stats["water"][0], stats["hydrate"][0], margin)
+
+
+def error_metrics(recon, img, sample, erode=2):
+    """RMS error over the whole image, and the hydrate-water contrast-to-noise ratio
+    of the reconstruction, CNR = (mu_hydrate - mu_water) / pooled std, inner pixels only.
+    CNR above 1 means hydrate stands out from water; negative means the order flipped."""
+    stats = fluid_stats(recon, sample.labels, erode)
+    (mw, sw, _), (mh, sh, _) = stats["water"], stats["hydrate"]
+    cnr = (mh - mw) / np.sqrt((sw**2 + sh**2) / 2)
+    return np.sqrt(np.mean((recon - img)**2)), cnr
 
 
 def noise_label(N0):
@@ -229,21 +254,24 @@ def noise_comparison(img, runs, pixel_size, tag="", window=None):
     finish(fig, f"{tag}_noise_comparison")
 
 
-def pore_window_plot(img, recon, pixel_size, window, tag="rock"):
-    """Reference and reconstruction side by side on the same narrow window."""
+def pore_window_plot(img, recon, labels, pixel_size, erode=2, margin=0.5, tag="rock"):
+    """Reference and reconstruction side by side, each on a narrow window around its own
+    inner water and hydrate values, so beam-hardening offsets do not hide the hydrate."""
     ext = image_extent(img.shape[0], pixel_size)
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10, 4.5), sharex=True, sharey=True)
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11, 4.5), sharex=True, sharey=True)
     for ax, im, title in ((ax1, img, "Reference"), (ax2, recon, "Reconstruction")):
-        h = ax.imshow(im, cmap="Greys_r", vmin=window[0], vmax=window[1], extent=ext)
+        vmin, vmax = recon_window(im, labels, erode, margin)
+        h = ax.imshow(im, cmap="Greys_r", vmin=vmin, vmax=vmax, extent=ext)
         ax.set_title(f"{title}\nwindow on pore fluids")
         ax.set_xlabel("x [mm]")
+        fig.colorbar(h, ax=ax, label=MU_LABEL)
     ax1.set_ylabel("y [mm]")
-    fig.colorbar(h, ax=(ax1, ax2), label=MU_LABEL)
+    fig.tight_layout()
     finish(fig, f"{tag}_pore_window")
 
 
 def error_plots(x, results, xlabel, fname="error_plot", top_axis=None):
-    """results: {N0: (rms_list, ratio_list)}, one curve per noise level, N0=None for no noise.
+    """results: {N0: (rms_list, cnr_list)}, one curve per noise level, N0=None for no noise.
     top_axis = (label, forward, inverse) adds a second x axis on top, e.g. mean energy."""
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12, 4.5), sharex=True)
 
@@ -253,16 +281,16 @@ def error_plots(x, results, xlabel, fname="error_plot", top_axis=None):
     colors[None] = "black"
 
     for N0 in [None] * (None in results) + noisy:
-        rms_all, ratio = results[N0]
+        rms_all, cnr = results[N0]
         ax1.semilogy(x, rms_all, "o-", ms=4, color=colors[N0], label=noise_label(N0))
-        ax2.plot(x, ratio, "o-", ms=4, color=colors[N0], label=noise_label(N0))
+        ax2.plot(x, cnr, "o-", ms=4, color=colors[N0], label=noise_label(N0))
 
     ax1.set_ylabel("RMS error [1/mm]")
     ax1.set_title("Reconstruction error, whole image")
     ax2.axhline(1, color="grey", ls="--", lw=1)
-    ax2.set_ylim(bottom=0)
-    ax2.set_ylabel("RMS error in pores /\nhydrate–water contrast")
-    ax2.set_title("Error relative to hydrate contrast\n(hydrate visible below dashed line)")
+    ax2.axhline(0, color="grey", lw=0.8)
+    ax2.set_ylabel("Hydrate–water CNR\n(inner pixels)")
+    ax2.set_title("Contrast-to-noise ratio\n(hydrate visible above dashed line)")
     for ax in (ax1, ax2):
         ax.set_xlabel(xlabel)
         ax.grid(True, alpha=0.3)
