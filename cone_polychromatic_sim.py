@@ -119,16 +119,20 @@ if __name__ == "__main__":
     E_mean = np.sum(E * S) / np.sum(S)                     # mean detected energy
     print(f"Mean energy: tube {np.sum(E * S_tube) / np.sum(S_tube):.1f} keV, "
           f"detected {E_mean:.1f} keV")
-    
+    MONO_TEST = False                                     # True: one energy, no beam hardening
+    if MONO_TEST:
+        E, S = np.array([E_mean]), np.array([1.0])
 
     for tag, sample, vmax in (("simple", simple, 0.15), ("rock", rock, None)):
         img = weighted_mu(sample, E, S)                                # (n, n)
         proj, recon, I, angles = simulation(sample, E, S, ps)
         if tag == "rock":                                              # TEST: ref vs recon values
-            wat, hyd = sample.labels == LABEL["water"], sample.labels == LABEL["hydrate"]
-            print(f"water:   ref {img[wat].mean():.5f}  recon {recon[wat].mean():.5f}")
-            print(f"hydrate: ref {img[hyd].mean():.5f}  recon {recon[hyd].mean():.5f}")
-            print(f"outside: recon {recon[sample.labels == LABEL['vacuum']].mean():.5f}")
+            from scipy.ndimage import binary_erosion
+            for name in ("water", "hydrate"):
+                mask = sample.labels == LABEL[name]
+                inner = binary_erosion(mask, iterations=2)             # drop 2 px along every edge
+                print(f"{name:8s} all px: ref {img[mask].mean():.5f} recon {recon[mask].mean():.5f}"
+                      f" | inner {inner.sum():6d} px: ref {img[inner].mean():.5f} recon {recon[inner].mean():.5f}")
         if vmax is None:
             vmax = max(img.max(), np.percentile(recon, 99.9))
         ...
