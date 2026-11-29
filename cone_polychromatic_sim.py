@@ -23,7 +23,7 @@ def energy_spectrum(kVp=100, filter_material="Al", filter_mm=1.0, n_points=100):
     return E[keep], S[keep]
 
 
-def simulation(sample, E, S, pixel_size, theta_max=2 * np.pi, n_angles=720, N0=None, seed=0):
+def simulation(sample, E, S, pixel_size, theta_max=2 * np.pi, n_angles=360, N0=None, seed=0):
     # 1. Geometry and angles for fan beam
     n = sample.n_pixel
     geo = tigre.geometry()
@@ -64,6 +64,7 @@ def simulation(sample, E, S, pixel_size, theta_max=2 * np.pi, n_angles=720, N0=N
 
     # 3. Reconstruct
     img_fdk = algs.fdk(proj, geo, angles)[0]   # fan beam filtered backprojection, (n, n)
+    print(f'Number of projections:{n_angles}')
     return proj, img_fdk, I, angles
 
 # Scintillator material and thickness [mm]. The material must exist in samples_2D's mu().
