@@ -68,18 +68,17 @@ def simulation(sample, E, S, pixel_size, theta_max=2 * np.pi, n_angles=100, N0=N
     return proj, img_fdk, I, angles
 
 # Scintillator material and thickness [mm]. The material must exist in samples_2D's mu().
-DETECTOR = ("CsI", 0.5)
+DETECTOR = ("CsI", 0.55)
 
 
 def efficiency(E, material, thickness_mm):
     """D(E): fraction of photons absorbed in the detector, 1 - exp(-mu z)."""
-    return 1 - np.exp(-np.array([mu(material, e) for e in E]) * thickness_mm)
+    return 1 - np.exp(-mu(material, E) * thickness_mm)
 
 
-def detected_spectrum(E, S, material, thickness_mm, energy_integrating=True):
-    """Weight of each energy bin in the measured signal: S(E) D(E), times E for an
-    energy-integrating detector (signal follows deposited energy, not photon count)."""
+def detected_spectrum(E, S, material, thickness_mm, energy_integrating=True, E_min=40):
     S_det = S * efficiency(E, material, thickness_mm)
+    S_det = np.where(E < E_min, 0, S_det)          # detector blind below E_min
     return S_det * E if energy_integrating else S_det
 
 
@@ -180,7 +179,7 @@ if __name__ == "__main__":
                       f"{plots.error_metrics(noisy, img, sample, ERODE)[1]:.2f}")
     N0s=(None, 1e3, 1e4, 1e5)
     if RUN_SCAN:
-        kVps = np.arange(40, 151, 10)
+        kVps = np.arange(41, 151, 10)
         results, E_means = error_scan(rock, ps, kVps, N0s,
                                       filter_material=FILTER[0], filter_mm=FILTER[1])
         plots.error_plots(kVps, results, xlabel="Tube voltage [kVp]", fname="error_vs_kVp",
