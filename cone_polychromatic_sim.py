@@ -23,7 +23,7 @@ def energy_spectrum(kVp=100, filter_material="Al", filter_mm=1.0, n_points=100):
     return E[keep], S[keep]
 
 
-def simulation(sample, E, S, pixel_size, theta_max=2 * np.pi, n_angles=50, N0=None, seed=0):
+def simulation(sample, E, S, pixel_size, theta_max=2 * np.pi, n_angles=100, N0=None, seed=0):
     # 1. Geometry and angles for fan beam
     n = sample.n_pixel
     geo = tigre.geometry()
@@ -178,10 +178,10 @@ if __name__ == "__main__":
             if tag == "rock":
                 print(f"CNR hydrate vs water with N0 = {N0_eff:.0e}: "
                       f"{plots.error_metrics(noisy, img, sample, ERODE)[1]:.2f}")
-
+    N0s=(None, 1e3, 1e4, 1e5)
     if RUN_SCAN:
         kVps = np.arange(40, 151, 10)
-        results, E_means = error_scan(rock, ps, kVps, N0s=(None, 1e3, 1e4, 1e5),
+        results, E_means = error_scan(rock, ps, kVps, N0s,
                                       filter_material=FILTER[0], filter_mm=FILTER[1])
         plots.error_plots(kVps, results, xlabel="Tube voltage [kVp]", fname="error_vs_kVp",
                           top_axis=("Mean detected energy [keV]",
@@ -189,7 +189,7 @@ if __name__ == "__main__":
                                     lambda e: np.interp(e, E_means, kVps)))
     if RUN_ANGLE_SCAN:
         n_angles_list = [20, 45, 90, 180, 360, 720]
-        results = angle_scan(rock, E, S, ps, n_angles_list, N0s=(None, N0_eff))
+        results = angle_scan(rock, E, S, ps, n_angles_list, N0s)
         plots.error_plots(n_angles_list, results, xlabel="Number of projections",
                           fname="error_vs_projections")
         
