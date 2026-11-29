@@ -64,7 +64,7 @@ def simulation(sample, E, S, pixel_size, theta_max=2 * np.pi, n_angles=100, N0=N
 
     # 3. Reconstruct
     img_fdk = algs.fdk(proj, geo, angles)[0]   # fan beam filtered backprojection, (n, n)
-    print(f'Number of projections:{n_angles}')
+    # print(f'Number of projections:{n_angles}')
     return proj, img_fdk, I, angles
 
 # Scintillator material and thickness [mm]. The material must exist in samples_2D's mu().

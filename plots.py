@@ -166,6 +166,7 @@ def simu_plots(img, sino, recon, I, pixel_size, theta, tag="", window=None, vmax
     """Sinogram, detector intensity and reconstruction figures.
     window = (vmin, vmax) adds a reconstruction panel with a narrow grey scale.
     vmax sets the top of the full-range grey scale (default img.max())."""
+    num_proj = len(theta)
     n_pixel = img.shape[0]
     ext = image_extent(n_pixel, pixel_size)
     vmax = img.max() if vmax is None else vmax
@@ -188,7 +189,7 @@ def simu_plots(img, sino, recon, I, pixel_size, theta, tag="", window=None, vmax
     ax2.set_ylabel("Detector position [mm]")
     fig.colorbar(im2, ax=ax2, label=r"$\int \mu \, dl$")
     fig.tight_layout()
-    finish(fig, f"{tag}_sinogram")
+    finish(fig, f"{tag}_sinogram_{num_proj}")
 
     # Intensity on the detector for a few angles
     fig, ax = plt.subplots(figsize=(6, 4.5))
@@ -201,7 +202,7 @@ def simu_plots(img, sino, recon, I, pixel_size, theta, tag="", window=None, vmax
     ax.set_ylim(0, 1.05)
     ax.legend(title="Angle", frameon=False)
     fig.tight_layout()
-    finish(fig, f"{tag}_detector_intensity")
+    finish(fig, f"{tag}_detector_intensity_{num_proj}")
 
     # Reconstruction, optional narrow window, and error
     error = recon - img
@@ -226,7 +227,7 @@ def simu_plots(img, sino, recon, I, pixel_size, theta, tag="", window=None, vmax
         ax.set_xlabel("x [mm]")
     axes[0].set_ylabel("y [mm]")
     fig.tight_layout()
-    finish(fig, f"{tag}_reconstruction")
+    finish(fig, f"{tag}_reconstruction_{num_proj}")
 
 
 def noise_comparison(img, runs, pixel_size, tag="", window=None):
