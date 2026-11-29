@@ -65,5 +65,5 @@ polychromatic:
   run:
     mono_test: false            # one energy (the mean detected energy), no beam hardening
     noise_comparison: true
-    kVp_scan: false
-    angle_scan: false
+    kVp_scan: true
+    angle_scan: true
