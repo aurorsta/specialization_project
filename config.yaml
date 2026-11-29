@@ -40,7 +40,7 @@ monochromatic:
   run:
     material_plots: true        # contrast table, mu curves, sample maps
     noise_comparison: true
-    energy_scan: false
+    energy_scan: true
 
 polychromatic:
   kVp: 140
