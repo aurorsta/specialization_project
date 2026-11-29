@@ -14,9 +14,7 @@ from pathlib import Path
 
 import matplotlib
 import matplotlib.ticker
-ON_CLUSTER = "SLURM_JOB_ID" in os.environ
-if ON_CLUSTER:
-    matplotlib.use("Agg")                  # no screen on the cluster
+matplotlib.use("Agg")                      # save figures only, never open windows
 import matplotlib.pyplot as plt
 from matplotlib.colors import ListedColormap
 from matplotlib.patches import Patch
@@ -43,24 +41,23 @@ SHOW = False
 
 # ---------------------------------------------------------------- setup and helpers
 
-def init(script_file, show=False):
-    """Figures go to figures/<script name>/<date_time>/ next to the script.
-    show=True also opens each figure on the PC (never on the cluster)."""
-    global FIG_DIR, SHOW
+FIG_DIR = None
+
+
+def init(script_file):
+    """Figures go to figures/<script name>/<date_time>/ next to the script."""
+    global FIG_DIR
     script = Path(script_file).resolve()
     FIG_DIR = script.parent / "figures" / script.stem / datetime.now().strftime("%Y-%m-%d_%H%M")
-    SHOW = show and not ON_CLUSTER
     return FIG_DIR
 
 
 def finish(fig, name):
-    """Save the figure to FIG_DIR, show it if requested, then close it."""
+    """Save the figure to FIG_DIR, then close it."""
     if FIG_DIR is None:
         raise RuntimeError("Call plots.init(__file__) before plotting.")
     FIG_DIR.mkdir(parents=True, exist_ok=True)
     fig.savefig(FIG_DIR / f"{name}.png", dpi=200, bbox_inches="tight")
-    if SHOW:
-        plt.show()
     plt.close(fig)
 
 
@@ -175,19 +172,13 @@ def simu_plots(img, sino, recon, I, pixel_size, theta, tag="", window=None, vmax
     det = (np.arange(sino.shape[0]) + 0.5) * pixel_size - half_det
     ext_sino = (-dtheta / 2, theta[-1] + dtheta / 2, -half_det, half_det)
 
-    # Original image and sinogram
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10, 4.5))
-    im1 = ax1.imshow(img, cmap="Greys", vmin=0, vmax=vmax, extent=ext)
-    ax1.set_title("Original")
-    ax1.set_xlabel("x [mm]")
-    ax1.set_ylabel("y [mm]")
-    fig.colorbar(im1, ax=ax1, label=MU_LABEL)
-
-    im2 = ax2.imshow(sino, cmap="Greys_r", extent=ext_sino, origin="lower", aspect="auto")
-    ax2.set_title("Sinogram")
-    ax2.set_xlabel("Projection angle [deg]")
-    ax2.set_ylabel("Detector position [mm]")
-    fig.colorbar(im2, ax=ax2, label=r"$\int \mu \, dl$")
+    # Sinogram
+    fig, ax = plt.subplots(figsize=(5.5, 4.5))
+    im = ax.imshow(sino, cmap="Greys_r", extent=ext_sino, origin="lower", aspect="auto")
+    ax.set_title("Sinogram")
+    ax.set_xlabel("Projection angle [deg]")
+    ax.set_ylabel("Detector position [mm]")
+    fig.colorbar(im, ax=ax, label=r"$\int \mu \, dl$")
     fig.tight_layout()
     finish(fig, f"{tag}_sinogram_{num_proj}")
 

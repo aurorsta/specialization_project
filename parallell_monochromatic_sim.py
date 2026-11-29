@@ -2,12 +2,14 @@ import numpy as np
 from skimage.transform import radon, iradon
 
 import plots                               # import before pyplot so the cluster backend is set
-from samples_2D import Sample2D, mu
+import config
+from samples_2D import mu
 
 
-def simulation(img, pixel_size, theta_max=180, N0=None, seed=0):
+def simulation(img, pixel_size, theta_max=180, n_angles=None, N0=None, seed=0):
     """Parallel beam, monochromatic. N0 = photons per detector pixel; None means no noise."""
-    theta = np.linspace(0.0, theta_max, max(img.shape), endpoint=False)
+    n_angles = n_angles or max(img.shape)
+    theta = np.linspace(0.0, theta_max, n_angles, endpoint=False)
     sinogram = radon(img, theta=theta)                 # sum of mu along each ray [1/mm * px]
     I = np.exp(-sinogram * pixel_size)                 # I/I0, Beer-Lambert
     if N0 is not None:
@@ -19,42 +21,54 @@ def simulation(img, pixel_size, theta_max=180, N0=None, seed=0):
     return sinogram, recon, I, theta
 
 
-def error_scan(sample, pixel_size, energies, N0s):
+def error_scan(sample, pixel_size, energies, N0s, sim_kw):
     """{N0: (rms_list, cnr_list)} over the energies, for plots.error_plots."""
     results = {}
     for N0 in N0s:
         metrics = []
         for E in energies:
             img = sample.mu_map(E)
-            recon = simulation(img, pixel_size, N0=N0)[1]
+            recon = simulation(img, pixel_size, N0=N0, **sim_kw)[1]
             metrics.append(plots.error_metrics(recon, img, sample))
         results[N0] = tuple(zip(*metrics))
     return results
 
 
+def matched_beam(M, P):
+    """Energy and N0 for the mono run. "auto" takes them from the polychromatic beam in config,
+    so the two runs are directly comparable."""
+    energy, N0 = M["energy"], M["N0"]
+    if "auto" in (energy, N0):
+        from spectra import beam                    # needs xpecgen, only when auto is used
+        bm = beam(P)
+        if energy == "auto":
+            energy = bm["E_mean"]
+        if N0 == "auto":
+            N0 = bm["N0_eff"]
+        print(f"Matched to {P['kVp']} kVp polychromatic beam: E = {energy:.1f} keV"
+              + (f", N0 = {N0:.0f}" if N0 is not None else ", no noise"))
+    return energy, N0
+
+
 if __name__ == "__main__":
+    cfg = config.load()
+    B, M, P = cfg["both"], cfg["monochromatic"], cfg["polychromatic"]
+    RUN = M["run"]
+
     plots.init(__file__)
-    ps, n, r, energy, N0 = 0.02, 300, 2.6, 140, 1e4
+    config.save_copy(plots.FIG_DIR)
 
-    simple = Sample2D(n_pixel=n, pixel_size=ps, radius=r, seed=1)
-    simple.simple_sample([("bone", 0.5), ("iron", 0.3), ("aluminum", 0.5)], container="water")
+    ps = B["pixel_size"]
+    energy, N0 = matched_beam(M, P)
+    sim_kw = dict(theta_max=M["theta_max"], n_angles=M["n_angles"], seed=B["noise_seed"])
 
-    rock = Sample2D(n_pixel=n, pixel_size=ps, radius=r, seed=1)
-    rock.rock_sample(porosity=0.3, grain_radius=0.15)
-    dry_rock_labels = rock.labels.copy()                            # rock only, before CO2 and hydrate
-    rock.hydrate_growth(S_H=0.35, S_CO2=0.2)
+    simple, rock, stages, dry_rock_labels = config.build_samples(B)   # rock.labels = final growth stage
 
-    plots.contrast_table()
-    plots.plot_mu()
-    plots.plot_samples(simple.labels, dry_rock_labels, ps, energy, label_sides={"aluminum": "below"})
-    stages = rock.growth_stages(S_H=0.3, S_CO2=0.2)
-    plots.plot_stages(stages, ps)
-
-    # Reconstruct only the last growth stage. growth_stages may leave rock.labels in
-    # another state, so set it explicitly from the last stage.
-    if not np.array_equal(rock.labels, stages[-1][0]):
-        print("Note: rock.labels differed from the last growth stage; using the last stage.")
-    rock.labels = stages[-1][0].copy()
+    if RUN["material_plots"]:
+        plots.contrast_table()
+        plots.plot_mu()
+        plots.plot_samples(simple.labels, dry_rock_labels, ps, energy, label_sides={"aluminum": "below"})
+        plots.plot_stages(stages, ps)
 
     windows = {"simple": (0, plots.second_highest(simple.mu_map(energy))),
                "rock": plots.fluid_window(mu("water", energy), mu("hydrate", energy), margin=0.5)}
@@ -62,13 +76,15 @@ if __name__ == "__main__":
 
     for tag, sample in (("simple", simple), ("rock", rock)):
         img = sample.mu_map(energy)
-        sino, recon, I, theta = simulation(img, ps, N0=None)
+        sino, recon, I, theta = simulation(img, ps, N0=None, **sim_kw)
         plots.simu_plots(img, sino * ps, recon, I, ps, theta, tag=tag, window=windows[tag])
-        noisy = simulation(img, ps, N0=N0)[1]
-        plots.noise_comparison(img, [("No noise", recon), (plots.noise_label(N0), noisy)],
-                               ps, tag=tag, window=windows[tag])
+        if RUN["noise_comparison"] and N0 is not None:
+            noisy = simulation(img, ps, N0=N0, **sim_kw)[1]
+            plots.noise_comparison(img, [("No noise", recon), (plots.noise_label(N0), noisy)],
+                                   ps, tag=tag, window=windows[tag])
 
-    energies = np.arange(20, 151, 10)
-    plots.error_plots(energies, error_scan(rock, ps, energies, N0s=(None, 1e5, 1e4, 1e3)),
-                      xlabel="Photon energy [keV]")
+    if RUN["energy_scan"]:
+        energies = np.arange(*M["scan_energies"])
+        plots.error_plots(energies, error_scan(rock, ps, energies, tuple(B["scan_N0s"]), sim_kw),
+                          xlabel="Photon energy [keV]")
     print(f"Figures saved to {plots.FIG_DIR}")
