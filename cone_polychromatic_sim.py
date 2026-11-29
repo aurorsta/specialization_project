@@ -23,7 +23,7 @@ def energy_spectrum(kVp=100, filter_material="Al", filter_mm=1.0, n_points=100):
     return E[keep], S[keep]
 
 
-def simulation(sample, E, S, pixel_size, theta_max=2 * np.pi, n_angles=100, N0=None, seed=0):
+def simulation(sample, E, S, pixel_size, theta_max=2 * np.pi, n_angles=50, N0=None, seed=0):
     # 1. Geometry and angles for fan beam
     n = sample.n_pixel
     geo = tigre.geometry()
@@ -124,9 +124,9 @@ if __name__ == "__main__":
     filter_label = f"{FILTER[1]} mm {FILTER[0]}"
     ERODE = 2                              # pixels dropped along each edge when measuring water and hydrate
     MONO_TEST = False                      # True: one energy, no beam hardening
-    RUN_SCAN = True                       # True: error scan over kVp (slow, one full simulation per kVp and N0)
+    RUN_SCAN = False                       # True: error scan over kVp (slow, one full simulation per kVp and N0)
     N0 = 1e4                               # photons per detector pixel for the noisy run; None skips it
-    RUN_ANGLE_SCAN = True                  # True: error scan over number of projections
+    RUN_ANGLE_SCAN = False                  # True: error scan over number of projections
 
     simple = Sample2D(n_pixel=n, pixel_size=ps, radius=r, seed=1)
     simple.simple_sample([("bone", 0.5), ("iron", 0.3), ("water", 0.5)], container="aluminum")
