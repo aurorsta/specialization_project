@@ -23,7 +23,7 @@ def energy_spectrum(kVp=100, filter_material="Al", filter_mm=1.0, n_points=100):
     return E[keep], S[keep]
 
 
-def simulation(sample, E, S, pixel_size, theta_max=2 * np.pi, n_angles=360, N0=None, seed=0):
+def simulation(sample, E, S, pixel_size, theta_max=2 * np.pi, n_angles=50, N0=None, seed=0):
     # 1. Geometry and angles for fan beam
     n = sample.n_pixel
     geo = tigre.geometry()
@@ -105,6 +105,17 @@ def error_scan(sample, pixel_size, kVps, N0s, filter_material="Al", filter_mm=1.
         results[N0] = tuple(zip(*metrics))
     return results, np.array(E_means)
 
+def angle_scan(sample, E, S, pixel_size, n_angles_list, N0s):
+    """{N0: (rms_list, cnr_list)} over number of projections, same spectrum throughout."""
+    img = weighted_mu(sample, E, S)                       # reference is the same for every run
+    results = {}
+    for N0 in N0s:
+        metrics = []
+        for n_angles in n_angles_list:
+            recon = simulation(sample, E, S, pixel_size, n_angles=n_angles, N0=N0)[1]
+            metrics.append(plots.error_metrics(recon, img, sample))
+        results[N0] = tuple(zip(*metrics))
+    return results
 
 if __name__ == "__main__":
     plots.init(__file__, show=True)        # show on the PC as before; only saves on the cluster
@@ -116,6 +127,7 @@ if __name__ == "__main__":
     MONO_TEST = False                      # True: one energy, no beam hardening
     RUN_SCAN = True                       # True: error scan over kVp (slow, one full simulation per kVp and N0)
     N0 = 1e4                               # photons per detector pixel for the noisy run; None skips it
+    RUN_ANGLE_SCAN = True                  # True: error scan over number of projections
 
     simple = Sample2D(n_pixel=n, pixel_size=ps, radius=r, seed=1)
     simple.simple_sample([("bone", 0.5), ("iron", 0.3), ("water", 0.5)], container="aluminum")
@@ -175,7 +187,12 @@ if __name__ == "__main__":
                           top_axis=("Mean detected energy [keV]",
                                     lambda x: np.interp(x, kVps, E_means),
                                     lambda e: np.interp(e, E_means, kVps)))
-
+    if RUN_ANGLE_SCAN:
+        n_angles_list = [20, 45, 90, 180, 360, 720]
+        results = angle_scan(rock, E, S, ps, n_angles_list, N0s=(None, N0_eff))
+        plots.error_plots(n_angles_list, results, xlabel="Number of projections",
+                          fname="error_vs_projections")
+        
     E_plot, S_plot = energy_spectrum(kVp, *FILTER, n_points=150)          # finer grid, only for the plot
     plots.plot_spectra([(k, *energy_spectrum(k, *FILTER, n_points=150)) for k in (60, 80, 100, 140)],
                        filter_label)
