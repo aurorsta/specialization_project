@@ -74,14 +74,18 @@ if __name__ == "__main__":
                "rock": plots.fluid_window(mu("water", energy), mu("hydrate", energy), margin=0.5)}
     print(f"Rock window: {windows['rock'][0]:.5f} to {windows['rock'][1]:.5f} 1/mm")
 
-    for tag, sample in (("simple", simple), ("rock", rock)):
+    for tag, sample, vmax in (("simple", simple, B["simple_vmax"]), ("rock", rock, None)):
         img = sample.mu_map(energy)
         sino, recon, I, theta = simulation(img, ps, N0=None, **sim_kw)
-        plots.simu_plots(img, sino * ps, recon, I, ps, theta, tag=tag, window=windows[tag])
+        if vmax is None:
+            vmax = max(img.max(), np.percentile(recon, 99.9))
+        window = (plots.recon_window(recon, sample.labels, B["erode"])
+                  if tag == "rock" else (0, vmax))
+        plots.simu_plots(img, sino * ps, recon, I, ps, theta, tag=tag, window=window, vmax=vmax)
         if RUN["noise_comparison"] and N0 is not None:
             noisy = simulation(img, ps, N0=N0, **sim_kw)[1]
             plots.noise_comparison(img, [("No noise", recon), (plots.noise_label(N0), noisy)],
-                                   ps, tag=tag, window=windows[tag])
+                                   ps, tag=tag, window=window)
 
     if RUN["energy_scan"]:
         energies = np.arange(*M["scan_energies"])

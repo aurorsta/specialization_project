@@ -32,10 +32,10 @@ both:
   scan_N0s: [null, 1.0e+3, 1.0e+4, 1.0e+5]
 
 monochromatic:
-  energy: auto                  # keV, or auto = mean detected energy of the polychromatic beam below
-  N0: auto                      # photons per pixel, or auto = N0_eff of the polychromatic beam, null = no noise
+  energy: 140                  # keV, or auto = mean detected energy of the polychromatic beam below
+  N0: null                      # photons per pixel, or auto = N0_eff of the polychromatic beam, null = no noise
   theta_max: 180                # degrees
-  n_angles: 300
+  n_angles: 180
   scan_energies: [20, 151, 10]  # start, stop (excluded), step in keV
   run:
     material_plots: true        # contrast table, mu curves, sample maps
