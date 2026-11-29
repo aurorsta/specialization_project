@@ -51,7 +51,7 @@ polychromatic:
   spectrum_points: 100          # energy bins from xpecgen
   N0: 1.0e+4                    # photons per pixel through the reference filter, null = no noise
   theta_max: 360                # degrees
-  n_angles: 360
+  n_angles: 100
 
   geometry:
     DSD: 200                    # mm, source to detector
