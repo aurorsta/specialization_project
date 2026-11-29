@@ -51,7 +51,7 @@ polychromatic:
   spectrum_points: 100          # energy bins from xpecgen
   N0: 1.0e+4                    # photons per pixel through the reference filter, null = no noise
   theta_max: 360                # degrees
-  n_angles: 720
+  n_angles: 360
 
   geometry:
     DSD: 200                    # mm, source to detector
@@ -65,5 +65,5 @@ polychromatic:
   run:
     mono_test: false            # one energy (the mean detected energy), no beam hardening
     noise_comparison: true
-    kVp_scan: true
-    angle_scan: true
+    kVp_scan: false
+    angle_scan: false
