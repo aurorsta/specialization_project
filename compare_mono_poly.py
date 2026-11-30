@@ -60,12 +60,12 @@ def compare_figure(runs, labels, pixel_size, tag, vmax, window=None):
     ext = plots.image_extent(labels.shape[0], pixel_size)
     lim = max(np.percentile(np.abs(r - i)[inside], 99.5) for i, r in runs.values())
 
-    cols = [("Reconstruction", "Greys_r", 0, vmax)]
+    cols = [("Reconstruction", "Greys", 0, vmax)]            # same colour maps as plots.simu_plots
     if window is not None:
         cols.append(("Reconstruction, narrow window", "Greys_r", *window))
     cols.append(("Error", "RdBu_r", -lim, lim))
 
-    fig, axes = plt.subplots(len(RUNS), len(cols), figsize=(4.6 * len(cols), 8.4),
+    fig, axes = plt.subplots(len(RUNS), len(cols), figsize=(4.4 * len(cols), 7.6),
                              sharex=True, sharey=True, squeeze=False, layout="constrained")
     for row, name in enumerate(RUNS):
         img, recon = runs[name]
@@ -111,10 +111,12 @@ def radial_figure(results, pixel_size, erode, bin_mm):
     fig, axes = plt.subplots(1, len(results), figsize=(5.5 * len(results), 4),
                              sharey=True, squeeze=False, layout="constrained")
     for ax, (title, (runs, labels)) in zip(axes[0], results.items()):
-        for name in RUNS:
+        for k, name in enumerate(RUNS):
             img, recon = runs[name]
             r, m, s = radial_bias(recon, img, labels, pixel_size, "water", erode, bin_mm)
-            ax.errorbar(r, m, yerr=s, fmt="o-", ms=4, capsize=2, color=COLORS[name], label=name)
+            shift = (k - 0.5) * 0.15 * bin_mm                 # small sideways offset per run
+            ax.errorbar(r + shift, m, yerr=s, fmt="o-", ms=4, lw=1.5, capsize=2, elinewidth=1,
+                        color=COLORS[name], label=name)
         ax.axhline(0, color="grey", lw=0.8)
         ax.set_title(title)
         ax.set_xlabel("Distance from centre [mm]")
@@ -143,17 +145,17 @@ def kVp_scan(sample, P, pixel_size, sim_kw, mono_kw, kVps, N0s, erode):
 
 
 def scan_figure(E_means, results, kVps):
-    """Solid = polychromatic, dashed = monochromatic at the same mean energy. One colour per N0."""
+    """Colour = noise level, solid = polychromatic, dashed = monochromatic at the same mean energy."""
+    from matplotlib.lines import Line2D
     N0s = sorted({N0 for _, N0 in results}, key=lambda v: -1 if v is None else v)
-    noisy = [N0 for N0 in N0s if N0 is not None]
+    noisy = sorted((N0 for N0 in N0s if N0 is not None), reverse=True)
     colors = {N0: plt.cm.plasma(0.15 + 0.7 * k / max(len(noisy) - 1, 1)) for k, N0 in enumerate(noisy)}
     colors[None] = "black"
 
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11, 4), sharex=True, layout="constrained")
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11, 4.6), sharex=True, layout="constrained")
     for (name, N0), (rms, cnr) in results.items():
         ls = "-" if name == "Polychromatic" else "--"
-        label = f"{name[:4]}., {plots.noise_label(N0)}"
-        ax1.semilogy(E_means, rms, "o" + ls, ms=4, color=colors[N0], label=label)
+        ax1.semilogy(E_means, rms, "o" + ls, ms=4, color=colors[N0])
         ax2.plot(E_means, cnr, "o" + ls, ms=4, color=colors[N0])
     ax1.set_ylabel("RMS error inside sample [1/mm]")
     ax2.set_ylabel("Hydrate–water CNR")
@@ -162,10 +164,22 @@ def scan_figure(E_means, results, kVps):
     for ax in (ax1, ax2):
         ax.set_xlabel("Mean detected energy [keV]")
         ax.grid(True, alpha=0.3)
-    ax1.legend(frameon=False, fontsize=8)
-    ax2.secondary_xaxis("top", functions=(lambda e: np.interp(e, E_means, kVps),
-                                          lambda k: np.interp(k, kVps, E_means))
-                        ).set_xlabel("Tube voltage [kVp]")
+
+    # Tube voltage on top, only at the scanned kVps that are far enough apart to read
+    top = ax2.secondary_xaxis("top", functions=(lambda e: np.interp(e, E_means, kVps),
+                                                lambda k: np.interp(k, kVps, E_means)))
+    keep, last = [], -np.inf
+    for k, e in zip(kVps, E_means):
+        if e - last >= 0.06 * (E_means[-1] - E_means[0]):
+            keep.append(k)
+            last = e
+    top.set_xticks(keep)
+    top.set_xlabel("Tube voltage [kVp]")
+
+    handles = ([Line2D([], [], color=colors[N0], marker="o", ms=4, label=plots.noise_label(N0)) for N0 in N0s]
+               + [Line2D([], [], color="grey", ls="-", label="Polychromatic"),
+                  Line2D([], [], color="grey", ls="--", label="Monochromatic")])
+    fig.legend(handles=handles, loc="outside lower center", ncol=len(handles), frameon=False, fontsize=9)
     plots.finish(fig, "mono_vs_poly_vs_energy")
 
 
