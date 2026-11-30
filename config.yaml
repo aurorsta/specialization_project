@@ -67,3 +67,16 @@ polychromatic:
     noise_comparison: true
     kVp_scan: false
     angle_scan: false
+
+compare:                        # compare_mono_poly.py. Beam settings come from "polychromatic"
+  n_angles: 360                 # polychromatic fan beam, over theta_max in "polychromatic" (360)
+  mono_n_angles: 360            # monochromatic parallel beam, same angular step as the fan beam
+  mono_theta_max: 360           # degrees, enough for a parallel beam
+  N0: null                      # photons per pixel through the reference filter, null = no noise
+  radial_bin: 0.25              # mm, ring width in the radial bias plot
+  scan_kVps: [50, 151, 20]      # start, stop (excluded), step
+  scan_N0s: [null, 1.0e+3, 1.0e+4, 1.0e+5]
+  run:
+    images: true                # 2 x 3 comparison figure for each sample
+    radial_profile: true        # mean error in water against distance from centre (cupping)
+    kVp_scan: true              # RMS and CNR against mean energy, both beams in one plot
