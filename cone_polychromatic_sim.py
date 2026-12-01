@@ -144,16 +144,24 @@ if __name__ == "__main__":
     N0s = tuple(B["scan_N0s"])
     if RUN["kVp_scan"]:
         kVps = np.arange(*P["scan_kVps"])
-        results, E_means = error_scan(rock, ps, kVps, N0s, P, sim_kw)
+        kVp_results, E_means = error_scan(rock, ps, kVps, N0s, P, sim_kw)
+        results = kVp_results
         # x = tube voltage, the setting on the scanner. Dashed lines at each scanned voltage,
         # labelled on top with the mean detected energy of that spectrum.
         plots.error_plots(kVps, results, xlabel="Tube voltage [kVp]", fname="error_vs_kVp",
                           marks=(kVps, [f"{e:.0f}" for e in E_means], "Mean detected energy [keV]"))
     if RUN["angle_scan"]:
         n_angles_list = P["scan_n_angles"]
-        results = angle_scan(rock, E, S, ps, n_angles_list, N0s, sim_kw)
-        plots.error_plots(n_angles_list, results, xlabel="Number of projections",
+        angle_results = angle_scan(rock, E, S, ps, n_angles_list, N0s, sim_kw)
+        plots.error_plots(n_angles_list, angle_results, xlabel="Number of projections",
                           fname="error_vs_projections")
+    if RUN["kVp_scan"] and RUN["angle_scan"]:
+        # RMS and CNR figures with the kVp scan and the projection scan side by side
+        plots.scan_pair_plots(kVps, kVp_results, E_means, n_angles_list, angle_results)
+        # Keep the numbers, so the figures can be remade later without rerunning the scans
+        np.save(plots.FIG_DIR / "scan_results.npy",
+                dict(kVps=kVps, kVp_results=kVp_results, E_means=E_means,
+                     n_angles=n_angles_list, angle_results=angle_results), allow_pickle=True)
 
     plots.plot_spectra([(k, *energy_spectrum(k, *P["filter"], n_points=150)) for k in P["spectra_plot_kVps"]],
                        filter_label)

@@ -309,6 +309,49 @@ def error_plots(x, results, xlabel, fname="error_plot", top_axis=None, marks=Non
     finish(fig, fname)
 
 
+def scan_pair_plots(kVps, kVp_results, E_means, n_angles, angle_results, tag="poly"):
+    """Two figures with the kVp scan (left) next to the projection scan (right):
+    one for RMS error and one for hydrate-water CNR. Both panels share the y axis.
+    kVp_results and angle_results: {N0: (rms_list, cnr_list)}, as for error_plots."""
+    noisy = sorted((N0 for N0 in kVp_results if N0 is not None), reverse=True)
+    colors = {N0: plt.cm.plasma(0.15 + 0.7 * k / max(len(noisy) - 1, 1)) for k, N0 in enumerate(noisy)}
+    colors[None] = "black"
+    order = [None] * (None in kVp_results) + noisy
+
+    for k, (ylabel, fname, log) in enumerate((("RMS error [1/mm]", "rms", True),
+                                               ("Hydrate–water CNR", "cnr", False))):
+        fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11, 4.6), sharey=True, layout="constrained")
+        for ax, x, results in ((ax1, kVps, kVp_results), (ax2, n_angles, angle_results)):
+            for N0 in order:
+                ax.plot(x, results[N0][k], "o-", ms=4, color=colors[N0], label=noise_label(N0))
+            ax.grid(True, alpha=0.3)
+            if log:
+                ax.set_yscale("log")
+            else:
+                ax.axhline(1, color="grey", ls="--", lw=1)
+                ax.axhline(0, color="grey", lw=0.8)
+        ax1.set_xlabel("Tube voltage [kVp]")
+        ax2.set_xlabel("Number of projections")
+        ax1.set_ylabel(ylabel)
+        ax1.set_title("(a)", loc="left", fontsize=10)
+        ax2.set_title("(b)", loc="left", fontsize=10)
+
+        # Dashed lines at each tube voltage, labelled with the mean detected energy
+        for kv in kVps:
+            ax1.axvline(kv, color="grey", ls="--", lw=0.7, alpha=0.6, zorder=0)
+        span, last = kVps[-1] - kVps[0], -np.inf
+        for kv, e in zip(kVps, E_means):
+            if kv - last >= 0.08 * span:
+                ax1.text(kv, 1.01, f"{e:.0f}", transform=ax1.get_xaxis_transform(),
+                         ha="center", va="bottom", fontsize=8, color="grey")
+                last = kv
+        ax1.set_title("Mean detected energy [keV]", fontsize=9, color="grey", pad=14)
+
+        fig.legend(*ax1.get_legend_handles_labels(), loc="outside lower center", ncol=len(order),
+                   frameon=False, fontsize=9)
+        finish(fig, f"{fname}_vs_kVp_and_projections_{tag}")
+
+
 # ---------------------------------------------------------------- samples and materials
 
 def plot_samples(simple_labels, rock_labels, pixel_size, energy, label_sides=None):
