@@ -59,7 +59,7 @@ polychromatic:
     detector_margin: 1.2        # detector width / image width
     accuracy: 0.5               # projector step, in voxels
 
-  scan_kVps: [50, 151, 10]      # start, stop (excluded), step
+  scan_kVps: [50, 251, 10]      # start, stop (excluded), step
   scan_n_angles: [20, 45, 90, 180, 360, 720]
   spectra_plot_kVps: [60, 80, 100, 140]
   run:
@@ -74,7 +74,7 @@ compare:                        # compare_mono_poly.py. Beam settings come from 
   mono_theta_max: 360           # degrees, enough for a parallel beam
   N0: null                      # photons per pixel through the reference filter, null = no noise
   radial_bin: 0.25              # mm, ring width in the radial bias plot
-  scan_kVps: [50, 151, 20]      # start, stop (excluded), step
+  scan_kVps: [50, 251, 20]      # start, stop (excluded), step
   scan_N0s: [null, 1.0e+3, 1.0e+4, 1.0e+5]
   run:
     images: true                # 2 x 3 comparison figure for each sample

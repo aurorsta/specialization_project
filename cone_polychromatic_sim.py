@@ -145,10 +145,10 @@ if __name__ == "__main__":
     if RUN["kVp_scan"]:
         kVps = np.arange(*P["scan_kVps"])
         results, E_means = error_scan(rock, ps, kVps, N0s, P, sim_kw)
+        # x = tube voltage, the setting on the scanner. Dashed lines at each scanned voltage,
+        # labelled on top with the mean detected energy of that spectrum.
         plots.error_plots(kVps, results, xlabel="Tube voltage [kVp]", fname="error_vs_kVp",
-                          top_axis=("Mean detected energy [keV]",
-                                    lambda x: np.interp(x, kVps, E_means),
-                                    lambda e: np.interp(e, E_means, kVps)))
+                          marks=(kVps, [f"{e:.0f}" for e in E_means], "Mean detected energy [keV]"))
     if RUN["angle_scan"]:
         n_angles_list = P["scan_n_angles"]
         results = angle_scan(rock, E, S, ps, n_angles_list, N0s, sim_kw)

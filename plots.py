@@ -262,9 +262,11 @@ def pore_window_plot(img, recon, labels, pixel_size, erode=2, margin=0.5, tag="r
     finish(fig, f"{tag}_pore_window")
 
 
-def error_plots(x, results, xlabel, fname="error_plot", top_axis=None):
+def error_plots(x, results, xlabel, fname="error_plot", top_axis=None, marks=None):
     """results: {N0: (rms_list, cnr_list)}, one curve per noise level, N0=None for no noise.
-    top_axis = (label, forward, inverse) adds a second x axis on top, e.g. mean energy."""
+    top_axis = (label, forward, inverse) adds a second x axis on top, e.g. mean energy.
+    marks = (positions, labels[, title]) draws a dashed vertical line at each position in both
+    panels, e.g. the mean detected energy of each tube voltage, labelled on top of the right panel."""
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11, 4), sharex=True)
 
     # No noise in black, noisy runs from dark (many photons) to bright (few photons)
@@ -288,6 +290,21 @@ def error_plots(x, results, xlabel, fname="error_plot", top_axis=None):
     if top_axis is not None:
         label, forward, inverse = top_axis
         ax2.secondary_xaxis("top", functions=(forward, inverse)).set_xlabel(label)
+    if marks is not None:
+        positions, labels = marks[:2]
+        for ax in (ax1, ax2):
+            for pos in positions:
+                ax.axvline(pos, color="grey", ls="--", lw=0.7, alpha=0.6, zorder=0)
+        # Label only lines that are far enough apart to read
+        span = max(positions) - min(positions)
+        last = -np.inf
+        for pos, lab in zip(positions, labels):
+            if pos - last >= 0.08 * span:
+                ax2.text(pos, 1.01, lab, transform=ax2.get_xaxis_transform(),
+                         ha="center", va="bottom", fontsize=8, color="grey")
+                last = pos
+        if len(marks) > 2:
+            ax2.set_title(marks[2], fontsize=9, color="grey", pad=14)
     fig.tight_layout()
     finish(fig, fname)
 
