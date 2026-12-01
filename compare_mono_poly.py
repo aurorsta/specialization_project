@@ -54,36 +54,36 @@ def stats(recon, img, sample, erode):
 
 
 def compare_figure(runs, labels, pixel_size, tag, vmax, window=None):
-    """Rows: polychromatic and monochromatic. Columns: reconstruction, optional narrow
-    window and error. Every column shares one colour scale, so the rows compare directly."""
+    """Columns: polychromatic and monochromatic. Rows: reconstruction, optional narrow window
+    and error. Each row shares one colour scale and one colour bar, so the columns compare directly."""
     inside = inside_mask(labels)
     ext = plots.image_extent(labels.shape[0], pixel_size)
     lim = max(np.percentile(np.abs(r - i)[inside], 99.5) for i, r in runs.values())
 
-    cols = [("Reconstruction", "Greys", 0, vmax)]            # same colour maps as plots.simu_plots
+    rows = [("recon", "Greys", 0, vmax, plots.MU_LABEL)]          # same colour maps as plots.simu_plots
     if window is not None:
-        cols.append(("Reconstruction, narrow window", "Greys_r", *window))
-    cols.append(("Error", "RdBu_r", -lim, lim))
+        rows.append(("window", "Greys_r", *window, plots.MU_LABEL))
+    rows.append(("error", "RdBu_r", -lim, lim, plots.DMU_LABEL))
 
-    fig, axes = plt.subplots(len(RUNS), len(cols), figsize=(4.4 * len(cols), 7.6),
+    fig, axes = plt.subplots(len(rows), len(RUNS), figsize=(8.2, 3.9 * len(rows)),
                              sharex=True, sharey=True, squeeze=False, layout="constrained")
-    for row, name in enumerate(RUNS):
+    for col, name in enumerate(RUNS):
         img, recon = runs[name]
-        for col, (title, cmap, vmin, vmax_c) in enumerate(cols):
+        for row, (kind, cmap, vmin, vmax_r, _) in enumerate(rows):
             ax = axes[row, col]
-            data = recon - img if title == "Error" else recon
+            data = recon - img if kind == "error" else recon
             cm = plt.get_cmap(cmap).copy()
             cm.set_bad("white")
-            im = ax.imshow(np.where(inside, data, np.nan), cmap=cm, vmin=vmin, vmax=vmax_c, extent=ext)
-            if title == "Error":
-                title = f"Error, RMS = {rms_inside(recon, img, inside):.2e} 1/mm"
-            ax.set_title(title)
-            if row == len(RUNS) - 1:
-                ax.set_xlabel("x [mm]")
-        axes[row, 0].set_ylabel(f"{name}\ny [mm]")
-    for col, (title, *_) in enumerate(cols):
-        label = plots.DMU_LABEL if title == "Error" else plots.MU_LABEL
-        fig.colorbar(axes[-1, col].images[0], ax=axes[:, col], label=label, shrink=0.8)
+            ax.imshow(np.where(inside, data, np.nan), cmap=cm, vmin=vmin, vmax=vmax_r, extent=ext)
+            if kind == "error":
+                ax.set_title(f"Error, RMS = {rms_inside(recon, img, inside):.2e} 1/mm", fontsize=10)
+            elif row == 0:
+                ax.set_title(name)
+            if col == 0:
+                ax.set_ylabel("y [mm]")
+        axes[-1, col].set_xlabel("x [mm]")
+    for row, (*_, cbar_label) in enumerate(rows):
+        fig.colorbar(axes[row, 0].images[0], ax=axes[row, :], label=cbar_label, shrink=0.9)
     plots.finish(fig, f"{tag}_mono_vs_poly")
 
 
