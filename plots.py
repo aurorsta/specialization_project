@@ -400,8 +400,8 @@ def plot_stages(stages, pixel_size):
     finish(fig, "hydrate_formation_stages")
 
 
-def mu_curves(ax, names, energies, mark_energy, ct_range):
-    """mu/rho against energy on one axis, CT range shaded, values read off at mark_energy."""
+def mu_curves(ax, names, energies, mark_energy, ct_range, guide=None):
+    """mu/rho against energy on log-log axes, CT range shaded, values read off at mark_energy."""
     ax.axvspan(*ct_range, color="0.92", zorder=0)
     ax.text(np.sqrt(ct_range[0] * ct_range[1]), 0.02, "CT range", color="0.45",
             ha="center", va="bottom", transform=ax.get_xaxis_transform())
@@ -415,24 +415,32 @@ def mu_curves(ax, names, energies, mark_energy, ct_range):
                   label=f"{name.capitalize()}: {value:.3f} cm$^2$/g")
         ax.plot(mark_energy, value, "o", color=color, ms=5, zorder=3)
 
-    ax.set_xticks([10, 20, 50, 100, 200, 500])
+    if guide is not None:                      # E^-3 line, starts on the guide material at 10 keV
+        ylim = ax.get_ylim()                   # keep the y range of the materials
+        ax.loglog(energies, mass_att(guide, 10) * (energies / 10) ** -3, color="black", ls="--", lw=1.2,
+                  zorder=4, label=r"$\propto E^{-3}$")
+        ax.set_ylim(ylim)
+
+    ax.set_xlim(energies[0], energies[-1])
+    ax.set_xticks([10, 20, 50, 100, 200])
     ax.xaxis.set_major_formatter(matplotlib.ticker.ScalarFormatter())
+    ax.xaxis.set_minor_formatter(matplotlib.ticker.NullFormatter())
     ax.yaxis.set_minor_formatter(matplotlib.ticker.NullFormatter())
     ax.set_xlabel("Photon energy [keV]")
     ax.set_ylabel(r"$\mu/\rho$ [cm$^2$/g]")
-    ax.legend(title=f"at {mark_energy:g} keV", frameon=False, loc="upper right")
+    ax.legend(title=f"Value at {mark_energy:g} keV", loc="upper right", fontsize=9, frameon=False)
 
-
-def plot_mu(groups={"Simple sample": ("water", "bone", "aluminum", "iron"),
+def plot_mu(groups={"Idealized sample": ("water", "bone", "aluminum", "iron"),
                     "Rock sample": ("sandstone", "hydrate", "water", "ice")},
-            energies=np.geomspace(10, 500, 300), mark_energy=140, ct_range=(20, 160)):
-    """One panel per sample, titled with the sample name."""
-    fig, axes = plt.subplots(1, len(groups), figsize=(6.5 * len(groups), 4.5), squeeze=False)
-    for ax, (title, names) in zip(axes[0], groups.items()):
-        mu_curves(ax, names, energies, mark_energy, ct_range)
+            energies=np.geomspace(10, 500, 300), mark_energy=140, ct_range=(40, 220)):
+    """One figure per sample."""
+    for (title, names), fname in zip(groups.items(), ("mass_attenuation_simple", "mass_attenuation_rock")):
+        fig, ax = plt.subplots(figsize=(6.5, 4.5))
+        mu_curves(ax, names, energies, mark_energy, ct_range,
+                  guide="sandstone" if "sandstone" in names else None)
         ax.set_title(title)
-    fig.tight_layout()
-    finish(fig, "mass_attenuation")
+        fig.tight_layout()
+        finish(fig, fname)
 
 def plot_spectra(spectra, filter_label):
     """spectra: list of (kVp, E, S). Each spectrum scaled to unit area (arbitrary units),
@@ -455,7 +463,7 @@ def plot_spectra(spectra, filter_label):
 # ---------------------------------------------------------------- tables
 
 def contrast_table(energies=(40, 60, 80, 100, 140),
-                   names=("water", "ice", "hydrate", "CO2 gas", "quartz", "sandstone")):
+                   names=("water", "ice", "hydrate", "CO2 gas", "quartz", "sandstone", "brine")):
     w = 12                                                     # column width
     header = f"{'material':{w}s}" + "".join(f"{f'{e} keV':>{w}s}" for e in energies)
 
@@ -474,3 +482,28 @@ def contrast_table(energies=(40, 60, 80, 100, 140),
     print(header)
     rel = [100 * (mu("hydrate", e) - mu("ice", e)) / mu("ice", e) for e in energies]
     print(f"{'hydrate':{w}s}" + "".join(f"{r:+{w}.1f}" for r in rel))
+    
+    print("\nContrast relative to brine, (mu_hydrate - mu_brine) / mu_brine [%]")
+    print(header)
+    rel = [100 * (mu("hydrate", e) - mu("brine", e)) / mu("brine", e) for e in energies]
+    print(f"{'hydrate':{w}s}" + "".join(f"{r:+{w}.1f}" for r in rel))
+
+
+def plot_cnr_illustration(cnrs=(0.3, 1, 5)):
+    """Pixel values in water and hydrate for a few CNR values, equal noise in both phases."""
+    from scipy.stats import norm
+    fig, axes = plt.subplots(1, len(cnrs), figsize=(11, 3.4), sharey=True)
+    for ax, c in zip(axes, cnrs):
+        x = np.linspace(-4, c + 4, 500)                # in units of the noise, water at 0
+        water, hydrate = norm.pdf(x, 0, 1), norm.pdf(x, c, 1)
+        ax.fill_between(x, np.minimum(water, hydrate), color="0.8")
+        ax.plot(x, water, color=MATERIAL_COLORS["water"], lw=2, label="Water")
+        ax.plot(x, hydrate, color=MATERIAL_COLORS["hydrate"], lw=2, label="Hydrate")
+        ax.axvline(c / 2, color="black", ls="--", lw=1, label="Threshold")
+        ax.set_title(f"CNR = {c:g}, {100 * norm.cdf(-c / 2):.2g} % misclassified")
+        ax.set_xlabel(r"$(\mu - \bar{\mu}_W)\,/\,\sigma$")
+        ax.set_yticks([])
+    axes[0].set_ylabel("Share of pixels")
+    fig.legend(*axes[0].get_legend_handles_labels(), loc="lower center", ncol=3, frameon=False)
+    fig.tight_layout(rect=(0, 0.09, 1, 1))
+    finish(fig, "cnr_illustration")

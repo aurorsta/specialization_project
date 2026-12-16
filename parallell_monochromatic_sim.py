@@ -69,6 +69,7 @@ if __name__ == "__main__":
         plots.plot_mu()
         plots.plot_samples(simple.labels, dry_rock_labels, ps, energy, label_sides={"aluminum": "below"})
         plots.plot_stages(stages, ps)
+        plots.plot_cnr_illustration()
 
     windows = {"simple": (0, plots.second_highest(simple.mu_map(energy))),
                "rock": plots.fluid_window(mu("water", energy), mu("hydrate", energy), margin=0.5)}
