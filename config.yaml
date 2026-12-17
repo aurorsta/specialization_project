@@ -16,7 +16,7 @@ both:
   simple_disks:                 # [material, radius in mm]
     - [bone, 0.5]
     - [iron, 0.3]
-    - [aluminum, 0.5]
+    - [aluminium, 0.5]
   simple_vmax: 0.15             # top of the grey scale for the simple sample, 1/mm
 
   # Rock sample
@@ -39,8 +39,8 @@ monochromatic:
   scan_energies: [20, 151, 10]  # start, stop (excluded), step in keV
   run:
     material_plots: true        # contrast table, mu curves, sample maps
-    noise_comparison: true
-    energy_scan: true
+    noise_comparison: false
+    energy_scan: false
 
 polychromatic:
   kVp: 140

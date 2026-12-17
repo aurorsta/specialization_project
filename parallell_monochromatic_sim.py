@@ -67,7 +67,7 @@ if __name__ == "__main__":
     if RUN["material_plots"]:
         plots.contrast_table()
         plots.plot_mu()
-        plots.plot_samples(simple.labels, dry_rock_labels, ps, energy, label_sides={"aluminum": "below"})
+        plots.plot_samples(simple.labels, dry_rock_labels, ps, energy, label_sides={"aluminium": "below"})
         plots.plot_stages(stages, ps)
         plots.plot_cnr_illustration()
 

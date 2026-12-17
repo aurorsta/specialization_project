@@ -28,7 +28,7 @@ plt.rcParams.update({"font.size": 11, "axes.titlesize": 12, "figure.dpi": 100})
 # One colour per material, shared by every plot; anything not listed is black
 MATERIAL_COLORS = {"vacuum": "white", "sandstone": "#d2b48c", "hydrate": "#d62728",
                    "water": "#1f77b4", "ice": "#17becf", "CO2 gas": "#c2c0b9",
-                   "iron": "#2b2b2b", "bone": "#9467bd", "aluminum": "#8c8c8c"}
+                   "iron": "#2b2b2b", "bone": "#9467bd", "aluminium": "#8c8c8c"}
 DASHED = {"ice"}                           # dashed in the mu plot so ice shows on top of water
 LABEL_CMAP = ListedColormap([MATERIAL_COLORS.get(name, "black") for name in NAMES])
 
@@ -126,7 +126,7 @@ def label_materials(ax, labels, pixel_size, skip=("vacuum",), gap=0.08, sides=No
     """Name each material. The largest region (the container) is labelled inside;
     every other region gets its label just outside its edge, on the side facing away
     from the image centre. gap is the space between disk edge and text [mm].
-    sides overrides the side per material, e.g. {"aluminum": "below"}."""
+    sides overrides the side per material, e.g. {"aluminium": "below"}."""
     sides = sides or {}
     box = dict(boxstyle="round,pad=0.2", fc="white", ec="none", alpha=0.8)
     names = [i for i in np.unique(labels) if NAMES[i] not in skip]
@@ -360,7 +360,7 @@ def plot_samples(simple_labels, rock_labels, pixel_size, energy, label_sides=Non
     ext = image_extent(simple_labels.shape[0], pixel_size)
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10, 5), sharex=True, sharey=True)
 
-    for ax, labels, title in ((ax1, simple_labels, "Simple sample"), (ax2, rock_labels, "Rock sample")):
+    for ax, labels, title in ((ax1, simple_labels, "Idealised sample"), (ax2, rock_labels, "Rock sample")):
         ax.imshow(labels, cmap=LABEL_CMAP, vmin=-0.5, vmax=len(NAMES) - 0.5,
                   interpolation="nearest", extent=ext)
         ax.set_title(title)
@@ -430,7 +430,7 @@ def mu_curves(ax, names, energies, mark_energy, ct_range, guide=None):
     ax.set_ylabel(r"$\mu/\rho$ [cm$^2$/g]")
     ax.legend(title=f"Value at {mark_energy:g} keV", loc="upper right", fontsize=9, frameon=False)
 
-def plot_mu(groups={"Idealized sample": ("water", "bone", "aluminum", "iron"),
+def plot_mu(groups={"Idealised sample": ("water", "bone", "aluminium", "iron"),
                     "Rock sample": ("sandstone", "hydrate", "water", "ice")},
             energies=np.geomspace(10, 500, 300), mark_energy=140, ct_range=(40, 220)):
     """One figure per sample."""

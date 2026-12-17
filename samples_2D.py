@@ -23,7 +23,7 @@ MATERIALS = {
     "kaolinite": ("Al2Si2O5(OH)4",   2.60),
     "bone":      ("Bone, Cortical (ICRP)", 1.85),
     "iron":      ("Fe",              7.87),
-    "aluminum":  ("Al",              2.70),
+    "aluminium":  ("Al",              2.70),
     "brine":     ("(H2O)89.44NaCl",  1.028),   # 3.5 wt% NaCl
 }
 
